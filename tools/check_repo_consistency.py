@@ -50,6 +50,15 @@ nC, nI, nQ = tags.count('C'), tags.count('I'), tags.count('?')
 allnames = [r['name'] for r in names + ram + sfr]
 res('names-unique', len(allnames) == len(set(allnames)), '%d names' % len(allnames))
 res('names-ident', all(re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', n) for n in allnames), 'identifier syntax')
+nmap = {r['addr']: r for r in names}
+bad = []
+for r in types:                         # a typed block that has a name: same name in the note (if any), same tag
+    n = nmap.get(r['start'])
+    if n:
+        first = (r['note'] or '').split(' ')[0]
+        if (first.startswith(('Tab_', 'Gfx_')) and first != n['name']) or r['tag'] != n['tag']:
+            bad.append('%s %s/%s vs %s/%s' % (r['start'], first or '-', r['tag'], n['name'], n['tag']))
+res('types-names', not bad, 'rom_types.csv agrees with rom_names.csv' if not bad else bad[:5])
 
 # ---------------------------------------------------------------- listing is fresh (build also reassembles it)
 lst_path = os.path.join(ROOT, 'TMP87C840_printer_rom.asm')
@@ -72,16 +81,16 @@ import tempfile, shutil, filecmp
 tmp = tempfile.mkdtemp()
 shutil.copytree(ROOT, os.path.join(tmp, 'r'), ignore=shutil.ignore_patterns('.git', 'build', '__pycache__', 'emulator', 'hardware'))
 o2 = run(['tools/make_source.py'], cwd=os.path.join(tmp, 'r'))
-same = True; diffs = []
-for dp, dn, fn in os.walk(os.path.join(ROOT, 'src')):
-    for f in fn:
-        if f == 'README.md':
-            continue
-        a = os.path.join(dp, f); b = a.replace(os.path.join(ROOT, 'src'), os.path.join(tmp, 'r', 'src'))
-        if not os.path.exists(b) or not filecmp.cmp(a, b, shallow=False):
-            same = False; diffs.append(os.path.relpath(a, ROOT))
-res('src-fresh', same, 'src/ equals tools/make_source.py output' if same else 'differs (hand edits or stale): %s' % diffs[:5])
+def tree(top):                          # relative paths of every file under top, hand-written README excluded
+    return {os.path.relpath(os.path.join(dp, f), top) for dp, dn, fn in os.walk(top) for f in fn} - {'README.md'}
+mine, gen = tree(os.path.join(ROOT, 'src')), tree(os.path.join(tmp, 'r', 'src'))
+diffs = sorted('only committed: ' + f for f in mine - gen) + sorted('only generated: ' + f for f in gen - mine)
+diffs += sorted('differs: ' + f for f in mine & gen
+                if not filecmp.cmp(os.path.join(ROOT, 'src', f), os.path.join(tmp, 'r', 'src', f), shallow=False))
+same = not diffs
+res('src-fresh', same, 'src/ equals tools/make_source.py output (%d files, both ways)' % len(mine) if same else diffs[:5])
 modules = re.findall(r'^include "(\w+\.asm)"', rd('src/main.asm'), re.M)
+incfiles = re.findall(r'^include "(\w+\.inc)"', rd('src/main.asm'), re.M)
 datafiles = sorted(os.listdir(os.path.join(ROOT, 'src', 'data')))
 shutil.rmtree(tmp)
 
@@ -103,7 +112,7 @@ need('L1-bytes', readme, r'code ([\d,]+) B, jump tables ([\d,]+) B, tables ([\d,
 need('L3-names', readme, r'(\d+) ROM names, (\d+) RAM variables, (\d+) flag bits, (\d+) registers: (\d+) tagged C, (\d+) I, (\d+) \?; (\d+) short branch',
      (len(names), len(ram), len(bits), len(sfr), nC, nI, nQ, auto))
 need('L6-inferred', readme, r'(\d+) inferred names left', (nI + nQ,))
-need('L5-tree', readme, r'\(([\d]+) modules, (\d+) include files, (\d+) binary tables\)', (len(modules), 2, len(datafiles)))
+need('L5-tree', readme, r'\(([\d]+) modules, (\d+) include files, (\d+) binary tables\)', (len(modules), len(incfiles), len(datafiles)))
 need('doubt-list', symre, r'## Names not yet tagged C \((\d+)\)', (nI + nQ,))
 rows_listed = len(re.findall(r'^\| (ROM|RAM|bit) \|', symre, re.M))
 res('doubt-rows', rows_listed == nI + nQ, '%d rows listed, %d names not tagged C' % (rows_listed, nI + nQ))
@@ -145,7 +154,7 @@ need('adc-range', proto, r'outside (0x35–0xD7) → "other error"', ('0x35–0x
 # ---------------------------------------------------------------- statements known to be wrong must not come back
 STALE = ['10 per pixel row', '10 bursts per row', 'regenerates the listing exactly', '30-entry', 'V_FFxx',
          'probably paper', 'Print | 0x0C', 'stops printing within', 'not done: the build only reads', 'Tab_PlaneCombine',
-         'reports 0x80 at power-on', "owner's scope", 'waiting for human validation', 'replies 0xFF once', 'was not used and is the reference']
+         'reports 0x80 at power-on', "owner's scope", 'waiting for human validation', 'replies 0xFF once', 'was not used and is the reference', 'That is why the code compares against 0x11']
 for md in ('README.md', 'Printer_protocol.md', 'src/README.md', 'symbols/README.md', 'emulator/README.md'):
     hits = [x for x in STALE if x in rd(md)]
     res('stale', not hits, '%s: %s' % (md, hits if hits else 'no known-wrong statement'))

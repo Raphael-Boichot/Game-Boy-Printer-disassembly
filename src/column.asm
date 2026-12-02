@@ -770,7 +770,7 @@ LBEB3:
 
 Tab_HeatCorrPtrs:
 ; [C] pointers to Tab_HeatCorr0-3, by grey level
-; words BEB6-BEBD: [I] Tab_ColumnTabPtrs
+; words BEB6-BEBD: [C] Tab_HeatCorrPtrs
         dw Tab_HeatCorr0, Tab_HeatCorr1, Tab_HeatCorr2, Tab_HeatCorr3
 
 ;==============================================================================

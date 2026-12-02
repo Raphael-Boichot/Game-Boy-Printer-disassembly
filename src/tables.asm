@@ -26,11 +26,12 @@ Tab_ExposureOffset:
 
 Tab_IdleCoolByTemp:
 ; [C] signed heat change per column of a white dot, by temperature (-> 0xF9)
-; bytes D076-D175: [I] Tab_ParamByTemp
+; bytes D076-D175: [C] Tab_IdleCoolByTemp
         incbin "data/idle_cool_by_temp.bin"   ; 256 bytes
 
 Tab_HeatAddByCode:
 ; [C] heat added per column by a continuing dot, by energy code
+; bytes D176-D275: [C] Tab_HeatAddByCode
         incbin "data/heat_add_by_code.bin"   ; 256 bytes
 
 Tab_HeatAddFreshByTemp:
@@ -61,6 +62,7 @@ Tab_BandCoolByTemp:
 
 Tab_DecayByTemp:
 ; [C] heat decay factor (/256) per decay step (about 1 s, no job running), by temperature
+; bytes DA76-DB75: [C] Tab_DecayByTemp
         incbin "data/decay_by_temp.bin"   ; 256 bytes
 
 Tab_TickCurvePtrsWarm:
@@ -121,6 +123,7 @@ Tab_TickCurvesCold_Band8:
 
 Tab_TickTrimBySoak:
 ; [C] 41 values subtracted from the tick length, by HeatSoak (bands since the head was cold)
+; bytes DD5C-DD84: [C] Tab_TickTrimBySoak
         db $00, $01, $03, $04, $06, $07, $08, $08, $09, $09, $0A, $0A, $0A, $0A, $0A, $0B
         db $0B, $0B, $0B, $0B, $0C, $0C, $0C, $0C, $0C, $0D, $0D, $0D, $0D, $0D, $0E, $0E
         db $0E, $0E, $0E, $0F, $0F, $0F, $0F, $0F, $0F

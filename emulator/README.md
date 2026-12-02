@@ -24,7 +24,7 @@ print(status_str(rx[-1]))           # 00[]
 | TC4 | inter-byte timeout, TREG4 × fc/2¹¹ (5.12 ms) | datasheet p. 62 |
 | TC1 | head strobe timer, TREG1A × fc/2³ (1 µs units) | datasheet p. 50 |
 | TC3 | one-shot battery check during a strobe burst, ≈ fc/2⁷ | datasheet p. 59 (OCR) |
-| SIO2 | 8-bit transmit/receive, external clock, shared buffer 0x0FF8–0x0FFF, LSB first (so both directions are bit-reversed), INTSIO2 after SIO2CR2 + 1 bytes | datasheet pp. 65–73 |
+| SIO2 | 8-bit transmit/receive, external clock, shared buffer 0x0FF8–0x0FFF, LSB first while the Game Boy shifts MSB first, so each byte's bits are reversed on the way in and on the way out; the firmware undoes it (see `Printer_protocol.md` section 3), INTSIO2 after SIO2CR2 + 1 bytes | datasheet pp. 65–73 |
 | ADC | instant; channel 0 = head temperature (default 0x80), channel 1 = battery (default 0xC0) | firmware use |
 | Image SRAM | 8 KB on P3 (address low), P4 & 0x1F (address high), P7 (data); write on P2.1 rising edge with P2.2 low, read with P2.2 and P5.4 low | firmware routines A48F / A4A4 |
 | Paper motor | P5.2 low = motor on; while on, an encoder pulse on INT3 every `enc_period_ms` (default 4 ms: one strobe burst, as measured on a real printer by Furrtek) | firmware: INT3 handler AAED, jam watchdog 8360; Furrtek's scope measurements |

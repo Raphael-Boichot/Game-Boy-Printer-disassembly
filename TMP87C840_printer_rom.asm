@@ -8679,7 +8679,7 @@ LBEB3:
 
 Tab_HeatCorrPtrs:
 ; [C] pointers to Tab_HeatCorr0-3, by grey level
-; words BEB6-BEBD: [I] Tab_ColumnTabPtrs
+; words BEB6-BEBD: [C] Tab_HeatCorrPtrs
   BEB6  76d476d576d676d7                 dw $D476, $D576, $D676, $D776
 
 ;==============================================================================
@@ -10960,7 +10960,7 @@ Tab_ExposureOffset:
 
 Tab_IdleCoolByTemp:
 ; [C] signed heat change per column of a white dot, by temperature (-> 0xF9)
-; bytes D076-D175: [I] Tab_ParamByTemp
+; bytes D076-D175: [C] Tab_IdleCoolByTemp
   D076  00000000000000000000000000000000 db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   D086  00000000000000000000000000000000 db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   D096  00000000000000000000000000000000 db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
@@ -10980,6 +10980,7 @@ Tab_IdleCoolByTemp:
 
 Tab_HeatAddByCode:
 ; [C] heat added per column by a continuing dot, by energy code
+; bytes D176-D275: [C] Tab_HeatAddByCode
   D176  00010101010101010101010101010101 db $00, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01
   D186  01010101010101010101010101010102 db $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $01, $02
   D196  02020202020202020202020202020202 db $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02, $02
@@ -11147,6 +11148,7 @@ Tab_BandCoolByTemp:
 
 Tab_DecayByTemp:
 ; [C] heat decay factor (/256) per decay step (about 1 s, no job running), by temperature
+; bytes DA76-DB75: [C] Tab_DecayByTemp
   DA76  00000000000000000000000000000000 db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   DA86  00000000000000000000000000000000 db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
   DA96  00000000000000000000000000000000 db $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
@@ -11204,6 +11206,7 @@ Tab_TickCurvesCold:
 
 Tab_TickTrimBySoak:
 ; [C] 41 values subtracted from the tick length, by HeatSoak (bands since the head was cold)
+; bytes DD5C-DD84: [C] Tab_TickTrimBySoak
   DD5C  000103040607080809090a0a0a0a0a0b db $00, $01, $03, $04, $06, $07, $08, $08, $09, $09, $0A, $0A, $0A, $0A, $0A, $0B
   DD6C  0b0b0b0b0c0c0c0c0c0d0d0d0d0d0e0e db $0B, $0B, $0B, $0B, $0C, $0C, $0C, $0C, $0C, $0D, $0D, $0D, $0D, $0D, $0E, $0E
   DD7C  0e0e0e0f0f0f0f0f0f               db $0E, $0E, $0E, $0F, $0F, $0F, $0F, $0F, $0F

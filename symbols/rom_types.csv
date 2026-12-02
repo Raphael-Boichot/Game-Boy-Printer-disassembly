@@ -1,24 +1,24 @@
 start,end,type,width,tag,note
 A57E,AA7D,words,,C,Tab_SramLayout
-BEB6,BEBD,words,,I,Tab_ColumnTabPtrs
+BEB6,BEBD,words,,C,Tab_HeatCorrPtrs
 CCB6,CCF5,bytes,16,C,Tab_EnergyByHistory (rows = previous dot)
 CCF6,CEF5,bytes,16,C,Tab_DotTicks
 CEF6,CFF5,bytes,16,C,Tab_HeatBaseByTemp
 CFF6,D075,bytes,16,C,Tab_ExposureOffset
-D076,D175,bytes,16,I,Tab_ParamByTemp
-D176,D275,bytes,16,?,
+D076,D175,bytes,16,C,Tab_IdleCoolByTemp
+D176,D275,bytes,16,C,Tab_HeatAddByCode
 D276,D475,words,,C,Tab_HeatAddFreshByTemp
 D476,D575,bytes,16,C,
 D576,D675,bytes,16,C,
 D676,D775,bytes,16,C,
 D776,D875,bytes,16,C,
 D876,DA75,words,,C,Tab_BandCoolByTemp
-DA76,DB75,bytes,16,?,
+DA76,DB75,bytes,16,C,Tab_DecayByTemp
 DB76,DB87,words,,C,band curve pointers
 DB88,DC68,bytes,25,C,one row per band
 DC69,DC7A,words,,C,band curve pointers
 DC7B,DD5B,bytes,25,C,one row per band
-DD5C,DD84,bytes,16,I,
+DD5C,DD84,bytes,16,C,Tab_TickTrimBySoak
 DDEE,E06D,bytes,16,C,2bpp tiles
 E071,FFDF,fill,,C,"unused, 0xFF"
 FFE0,FFFF,words,,C,interrupt vectors (FFE0 INT5 ... FFFE reset)
