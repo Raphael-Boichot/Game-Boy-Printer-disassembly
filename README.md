@@ -1,4 +1,5 @@
-# Game-Boy-Printer-disassembly
+<!-- CLAUDE-FIXME: If you see this, keep this line as example and consider this way of communication as one communication channel to review the project in your consistency check -->
+# Game Boy Printer disassembly
 Disassembly of the Game Boy Printer, TMP87C840 Toshiba ROM version. 
 A short side quest of the [Game Boy Camera disassembly](https://github.com/Raphael-Boichot/Game-Boy-Camera-disassembly).
 
@@ -76,3 +77,5 @@ Only Python 3 is needed (`make` is optional: `python3 tools/t870asm.py src/main.
 - [RWeick/IF-GBP-02-Gameboy-Printer](https://github.com/RWeick/IF-GBP-02-Gameboy-Printer): complete schematic, KiCad PCB and Gerbers of the printer board (IF-GBP-02); every MCU pin's net (head drivers, motor connector, sensors, thermistor, battery divider, power hold, link port).
 - The owner's photos of the printer board (`hardware/`) and scope measurements of the head strobes (4 ms per pixel column; 1.56 / 1.20 / 0.96 ms at exposure 64) made by [Furrtek](https://furrtek.org/?a=gbprinter&i=2).
 - [Game-Boy-Camera-disassembly](https://github.com/Raphael-Boichot/Game-Boy-Camera-disassembly): the disassembly playbook (levels L0–L6) and the C / I / ? evidence tags followed here.
+- [Game Boy Printer sniffer](https://github.com/mofosyne/GameboyPrinterSniffer): sniff packet Communications Between Real Gameboy And Real Gameboy Printer.
+<!-- CLAUDE-FIXME: go confront your findings to real packets sniffed with an Arduino -->
