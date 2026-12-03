@@ -120,6 +120,8 @@ co = rd('emulator/claims_output.txt')
 mm = re.search(r'(\d+) checks, (\d+) match, (\d+) differ', co)
 need('claims-count', readme, r'\((\d+) checks, all matching\)', (mm.group(1) if mm else '?',))
 need('emu-readme', rd('emulator/README.md'), r'runs (\d+) protocol checks', (mm.group(1) if mm else '?',))
+m2 = re.search(r'two jobs, no Init, no pause: motor pulses, bytes printed\s+expected \S+ \S+ observed (\d+)/1280', co)
+need('proto-nojob', proto, r'both print \((\d+) motor pulses and 1,280 bytes each\)', (m2.group(1) if m2 else '?',))
 res('claims-output', bool(mm) and mm.group(2) == mm.group(1) and mm.group(3) == '0', mm.group(0) if mm else 'no summary line')
 need('proto-checks', proto, r'all (\d+) checks give the result shown', (mm.group(1) if mm else '?',))
 so = rd('emulator/strobe_output.txt')
@@ -136,14 +138,30 @@ need('fill-bytes', proto, r'0xE071–0xFFDF \(([\d,]+) bytes', (fmt(bt.get('fill
 secs = [int(x) for x in re.findall(r'^## (\d+)\.', proto, re.M)]
 res('proto-order', secs == sorted(secs), 'sections of Printer_protocol.md in order: %s' % secs)
 
+# ---------------------------------------------------------------- real captures (sniffs/) and the cam revolution
+rr = rd('sniffs/replay_results.md')
+mm = re.search(r'Replayed (\d+) captures with a real printer, (\d+) packets: (\d+) replies identical to the firmware in the emulator, (\d+) sniffer glitches \(`40 83`\), (\d+) other', rr)
+if mm:
+    ncap, npk, nsame, ngl, noth = (int(x) for x in mm.groups())
+    need('sniff-same', proto, r'The (\d+) captures with a real printer hold ([\d,]+) packets; replayed through the firmware, ([\d,]+) replies are identical', (ncap, fmt(npk), fmt(nsame)))
+    need('sniff-glitch', proto, r'The other (\d+) read `40 83`', (ngl,))
+    res('sniff-other', noth == 0, '%d differences other than sniffer glitches' % noth)
+else:
+    res('sniff-summary', False, 'sniffs/replay_results.md has no summary line')
+mm = re.search(r'(\d+) cases needed (\d+) to (\d+) ms of silence', rr)
+need('sniff-reset', proto, r'in (\d+) places the real printer dropped 0x04 with no Init\. In the firmware only the idle reset does that, after (\d+) to (\d+) ms', mm.groups() if mm else ('?',))
+cam = re.search(r'self\.cam_period = (\d+)', rd('emulator/gbprinter_emu.py')).group(1)
+need('cam-emu-readme', rd('emulator/README.md'), r'`cam_period` \((\d+)\) encoder pulses', (cam,))
+need('cam-proto', proto, r'the emulator now uses \*\*(\d+) pulses \(([\d.]+) s per revolution', (cam, '%.2f' % (int(cam) * 0.004)))
+
 # ---------------------------------------------------------------- links in markdown files
-for md in ('README.md', 'Printer_protocol.md', 'src/README.md', 'symbols/README.md', 'emulator/README.md'):
+for md in ('README.md', 'Printer_protocol.md', 'src/README.md', 'symbols/README.md', 'emulator/README.md', 'sniffs/README.md'):
     txt = rd(md)
     base = os.path.dirname(os.path.join(ROOT, md))
     links = [l for l in re.findall(r'\]\(([^)#]+)\)', txt) if not re.match(r'https?:', l)]
     missing = [l for l in links if not os.path.exists(os.path.join(base, l))]
     res('links', not missing, '%s: %d local links%s' % (md, len(links), (', missing %s' % missing) if missing else ''))
-    files = set(re.findall(r'`((?:tools|emulator|symbols|src|hardware)/[\w./-]+\.\w+)`', txt))
+    files = set(re.findall(r'`((?:tools|emulator|symbols|src|hardware|sniffs)/[\w./-]+\.\w+)`', txt))
     miss2 = [f for f in files if not os.path.exists(os.path.join(ROOT, f)) and not os.path.exists(os.path.join(base, f))]
     res('file-refs', not miss2, '%s: %d file names quoted%s' % (md, len(files), (', missing %s' % miss2) if miss2 else ''))
 
@@ -154,8 +172,8 @@ need('adc-range', proto, r'outside (0x35–0xD7) → "other error"', ('0x35–0x
 # ---------------------------------------------------------------- statements known to be wrong must not come back
 STALE = ['10 per pixel row', '10 bursts per row', 'regenerates the listing exactly', '30-entry', 'V_FFxx',
          'probably paper', 'Print | 0x0C', 'stops printing within', 'not done: the build only reads', 'Tab_PlaneCombine',
-         'reports 0x80 at power-on', "owner's scope", 'waiting for human validation', 'replies 0xFF once', 'was not used and is the reference', 'That is why the code compares against 0x11']
-for md in ('README.md', 'Printer_protocol.md', 'src/README.md', 'symbols/README.md', 'emulator/README.md'):
+         'reports 0x80 at power-on', "owner's scope", 'waiting for human validation', 'replies 0xFF once', 'was not used and is the reference', 'That is why the code compares against 0x11', 'about 2.5 s after power-on', 'with a 1 s cam revolution', 'The emulator uses 250 pulses', '`cam_period` = 250', 'end of print (none of these while jammed)', 'could not fit into the print at 1 ms per byte', 'Implied poll period']
+for md in ('README.md', 'Printer_protocol.md', 'src/README.md', 'symbols/README.md', 'emulator/README.md', 'sniffs/README.md'):
     hits = [x for x in STALE if x in rd(md)]
     res('stale', not hits, '%s: %s' % (md, hits if hits else 'no known-wrong statement'))
 tools_files = sorted(f for f in os.listdir(HERE) if f.endswith('.py'))
@@ -173,6 +191,28 @@ if SLOW:
         o = run([script], cwd=os.path.join(ROOT, 'emulator'))
         res('emu-' + script, ok_text in o.stdout, o.stdout.strip().splitlines()[-1] if o.stdout else o.stderr[-200:])
 
+# ---------------------------------------------------------------- the owner's notes
+# An HTML comment "<!-- CLAUDE-FIXME: ... -->" in a tracked text file is a request from the owner (2026-12-03, as in the
+# camera repository). Each open one is printed as a warning (not a failure) until it is done and removed; the README's
+# example line ("keep this line as example") stays and is skipped, and so is a note quoted in backticks (a description).
+warns = []
+tracked = subprocess.run(['git', '-C', ROOT, 'ls-files'], capture_output=True, text=True).stdout.split('\n')
+for f in tracked:
+    if not f.endswith(('.md', '.txt', '.py', '.csv', '.asm', '.inc', '.html', '.sh', '.m')) or f == 'tools/check_repo_consistency.py':
+        continue
+    try:
+        t = open(os.path.join(ROOT, f), encoding='utf-8', errors='replace').read()
+    except OSError:
+        continue
+    for mm in re.finditer(r'CLAUDE-FIXME:?\s*(.*?)\s*(?:-->|$)', t, re.M):
+        if 'keep this line as example' in mm.group(1) or '`' in t[max(0, mm.start() - 6):mm.start()]:
+            continue
+        warns.append('%s:%d: %s' % (f, t.count('\n', 0, mm.start()) + 1, mm.group(1)[:160]))
+for w in warns:
+    print('%-5s %-14s %s' % ('WARN', 'fixme', w))
+if not warns:
+    print('%-5s %-14s %s' % ('ok', 'fixme', 'no CLAUDE-FIXME note open (the README example line excepted)'))
+
 print()
-print('%d failed' % len(fails) + ('' if SLOW else ' (emulator checks not re-run; use --slow)'))
+print('%d failed, %d warnings' % (len(fails), len(warns)) + ('' if SLOW else ' (emulator checks not re-run; use --slow)'))
 sys.exit(len(fails))

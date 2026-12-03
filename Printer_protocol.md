@@ -158,6 +158,9 @@ Notes:
 - **Data after a print, without Init:** the Print command sets flag `E1.0`. The next data packet then either:
   - starts a new image automatically (memory pointers reset), if nothing is unprocessed; or
   - is abandoned before its first payload byte (reply 0xFF; the remaining bytes then hit sync-loss mode), if "unprocessed data" is set.
+
+  "Unprocessed data" survives the end of a job (only a status poll, Init, Break or the idle reset clears it), so a game that sent Init while the printer was busy (which sets 0x08) and then streams data right after the job gets `FF FF`: the real printer does this in the Asteroids capture, twice (section 15). In the emulator the data is abandoned when it comes within about 120 ms of the previous packet, and accepted after a longer gap (the idle reset has cleared 0x08 by then).
+- **Init in the first ~10 ms after Print** (before busy is set) is carried out at once (status 0x00) and the print still runs; from 20 ms on it is refused and sets 0x08 (emulator).
 - **Oversized data (length ≥ 0x400):** uncompressed → packet error and payload discarded; compressed → payload silently discarded, no error flag.
 
 ---
@@ -171,7 +174,7 @@ The status byte is the internal register 0x7C sent without reversal, so its bits
 | 0x01 | 7C.7 | checksum error | checksum mismatch (seen in the **next** reply) | next packet with a good checksum |
 | 0x02 | 7C.6 | busy / printing | print, feed or feed-button start (868A, 86C0, 86D9, 8D6B) | end of job, break, jam abort |
 | 0x04 | 7C.5 | image data full | empty data packet | init, idle reset, bad checksum on a non-print/break packet, jam abort |
-| 0x08 | 7C.4 | unprocessed data | data committed to memory (A39B); init while printing; jam abort | print accepted, init, status poll while idle, end of print (none of these while jammed) |
+| 0x08 | 7C.4 | unprocessed data | data committed to memory (A39B); init while printing; jam abort | print accepted, init, status poll while idle, Break, idle reset (none of these while jammed). **Not** the normal end of a job: an Init refused during a print leaves 0x08 set after it (B4F9; the clear at 862B is on the Break path only) |
 | 0x10 | 7C.3 | packet error | current packet broke a rule (copied from `DA.0` just before the reply) | next non-status packet |
 | 0x20 | 7C.2 | paper jam | mechanism timeout during printing/feeding (8368, 8553) | never: sticky until power-off |
 | 0x40 | 7C.1 | other error | SRAM test failure at boot; head temperature ADC outside 0x35–0xD7 | never: sticky |
@@ -355,7 +358,7 @@ Every received byte reloads the timer, so a Game Boy that keeps polling with sta
 
 | | Cold boot idle | Print-finished idle |
 |---|---|---|
-| Starts | after the start-up homing, about 2.5 s after power-on in the emulator (before that every packet is answered 0xFF) | when the last copy and its bottom margin are done |
+| Starts | after the start-up homing, about 2.7 s after power-on in the emulator (before that every packet is answered 0xFF) | when the last copy and its bottom margin are done |
 | Status | 0x00 | 0x04 ("image data full" stays set) |
 | Flag `AfterPrint` (0xE1 bit 0) | clear | set: the next data packet starts a new image by itself |
 | Image memory | SRAM test pattern, pointers at 0 | the last image, pointers still on it |
@@ -392,7 +395,7 @@ Games send Init anyway, to start from a known state and to detect the printer. A
 
 ## 10. Built-in self-test
 
-- **Trigger:** at power-on the boot code (809C) reads P2.0 twice; if it is low both times (front button held), it sets 0xF5 = 1 and calls DDAD. The start-up homing (state 0x11, B05F) clears 0xF5 at any encoder pulse where the button is released, so the button must be held **until the motor stops** (about 2.5 s after power-on in the emulator); releasing it earlier cancels the test.
+- **Trigger:** at power-on the boot code (809C) reads P2.0 twice; if it is low both times (front button held), it sets 0xF5 = 1 and calls DDAD. The start-up homing (state 0x11, B05F) clears 0xF5 at any encoder pulse where the button is released, so the button must be held **until the motor stops** (about 2.7 s after power-on in the emulator); releasing it earlier cancels the test.
 - **Image:** DDAD copies the **640-byte image at 0xDDEE–0xE06D** (standard Game Boy 2bpp tiles, 20 × 2 tiles = 160 × 16 px) into SRAM, as if one data packet had been received (0x85 = 0x280). The test print uses an after-margin of 3 (AFB7, state 0x15).
 - **Content:** a speckled border, a Mario head, a "Hello!" banner and a Game Boy (`printer_test_image.png`).
 - **Memory test:** just before this, routine DD85 writes an incrementing pattern over all 0x1680 SRAM bytes and reads it back. Any mismatch sets "other error" (0x40).
@@ -446,11 +449,12 @@ Rendering: decode the stored bytes as 2bpp tiles, 20 tiles per row, 640 bytes pe
 
 - the low-battery reporting delay (`D9.1`);
 - the effect of P5.3 (cutting the head supply), from the schematic;
-- the cam-sensor duty cycle in the emulator (a guess, `emulator/README.md`). The encoder rate is measured (4 ms per pixel column, Furrtek's scope measurements) and so is the cam revolution (about 1 s, one margin unit, the owner's timing of a real printer).
+- the cam-sensor duty cycle in the emulator (a guess, `emulator/README.md`). The encoder rate is measured (4 ms per pixel column, Furrtek's scope measurements);
+- the cam revolution: 280 encoder pulses (1.12 s), fitted to the busy polls of six real Game Boy Camera prints (section 15); the polls fix only the ratio of the revolution to the Camera's poll period, so the exact pulse count needs a timed capture (276–288 fit equally well with a poll period of 102–107 ms; the owner's timing: about 1 s).
 
 **?** (not resolved):
 
-- The exact number of encoder pulses per cam revolution and how long the cam sensor stays active. The emulator uses 250 pulses (1 s at 4 ms per pulse, from the owner's timing) with the sensor active for 8 of them.
+- How long the cam sensor stays active in each revolution (the emulator: 8 pulses).
 
 The signals themselves are confirmed by the schematic: INT3 = encoder from CN1 pin 3, INT4 = cam sensor on CN1 pin 5, P5.2 = motor drive.
 
@@ -466,6 +470,7 @@ The signals themselves are confirmed by the schematic: INT3 = encoder from CN1 p
 - `tools/check_repo_consistency.py`: checks every number quoted in the docs, that the generated files are fresh, the links, and the builds (`--slow` also re-runs the emulator checks).
 - `printer_test_image.png`: the self-test band rendered 4×.
 - `emulator/`: the firmware emulator and the protocol checks of section 14.
+- `sniffs/`: the replay of real Game Boy ↔ printer captures through the emulator, and the protocol variants of the games (section 15).
 
 Key routines for anyone continuing: `Int_SIO2_Receiver` (B373) · `Rx_WaitByte` (B9B4) · `Int_TC4_ByteTimeout` (B99E) · `Main_Loop` (80D5) · `Main_Commands` (8564) · `Cmd_Print` (85AB) · `Data_Main` (A2ED) · `Rle_NextByte` (A4C0) · `Sram_Read` / `Sram_Write` (A48F / A4A4) · `Sub_CheckTempBattery` (A409) · `Int_INT3_Encoder` and `Mech_Dispatch` (AAED, AB62) · `Line_FirstColumn` and the `Line_Column*` chain (8808, BA51-BBED) · `Boot_SramTest` (DD85) · `SelfTest_Load` (DDAD).
 
@@ -488,7 +493,7 @@ Key routines for anyone continuing: `Int_SIO2_Receiver` (B373) · `Rx_WaitByte` 
 | One junk byte while idle, then data | 00 (the data had been wiped by an Init); without the junk byte: 08 |
 | Bytes after a junk first byte, no gap | all FF; after a gap > 5.12 ms the next packet is answered normally |
 | 0x88 then a bad second byte | 00 FF FF; a job loaded while idle is wiped (Print then answered 0x10) |
-| Two jobs with no Init and no pause | both print (500 motor pulses and 1,280 bytes each) |
+| Two jobs with no Init and no pause | both print (560 motor pulses and 1,280 bytes each) |
 | Data without Print, then a job at once | 2,560 bytes printed (old data first) |
 | End-of-data without Print, then data at once | 18 (packet error) |
 | Longest gap inside a packet that is still accepted | 3.92 ms + 1.2 ms byte time = 5.12 ms |
@@ -505,14 +510,40 @@ Key routines for anyone continuing: `Int_SIO2_Receiver` (B373) · `Rx_WaitByte` 
 | Encoder stops during a print: status, Init, status | 28 28 28 (jam + unprocessed, sticky) |
 | Front button held until the homing ends | self-test band printed (status 02 then 00); released earlier: no self-test |
 | Copies | 2 sheets take exactly twice the motor pulses of 1 |
-| Margins | each margin unit (either nibble) = one cam revolution of paper feed, about 1 s |
+| Margins | each margin unit (either nibble) = one cam revolution of paper feed, about 1.1 s (section 15) |
 | Band length | 288 encoder pulses (13 band start + 160 columns + 115 paper advance), about 1.15 s; not tied to the cam |
 | End of a job | the motor runs on to the cam's home position, so a job lasts a whole number of cam revolutions |
 | Strobe timing, exposure 0x40 | 160 bursts per band, 4.00 ms apart; on-time black 1.55, dark 1.20, light 0.86–0.95 ms in mid-picture (real printer: 1.56 / 1.20 / 0.96 ms); first line about 2× longer (section 8) |
 
 The power-on sequence in the emulator:
 1. RAM and SRAM test.
-2. Homing at about 0.47 s: the motor runs until the cam sensor has been seen twice, about 2 s (497 pulses) with a 1 s cam revolution.
-3. Idle at about 2.5 s.
+2. Homing at about 0.47 s: the motor runs until the cam sensor has been seen twice, about 2.2 s (557 pulses) with a 1.12 s cam revolution.
+3. Idle at about 2.7 s.
 
 Packets sent before step 3 are answered 0xFF.
+
+---
+
+## 15. Checked against real captures
+
+The [Game Boy Printer sniffer](https://github.com/mofosyne/GameboyPrinterSniffer) holds 22 Arduino captures of Game Boys printing, from 19 games (several recorded by the owner), each packet with the printer's reply. In 21 of them the other end is a real printer; in one (`Game Boy Camera on BitBoy`) it is a BitBoy, a device that stands in for the printer, so its replies are not evidence for the printer. `sniffs/` replays the captures through the firmware in the emulator (method: `sniffs/README.md`; results: `sniffs/replay_results.md`; the protocol variants of each game: `sniffs/variants.md`).
+
+**Framing.** All 5,265 packets of the 22 captures start `88 33`, carry their length low byte first (matching the payload), and have a checksum equal to the sum of the command, compression, length and payload bytes modulo 0x10000. Every reply starts `0x81`, except two `FF FF` and three sniffer glitches (below). This holds for every game and both link rates.
+
+**Replies.** The 21 captures with a real printer hold 5,222 packets; replayed through the firmware, 5,219 replies are identical to the real printer's. The other 3 read `40 83`, which is `81 06` shifted by one bit: a clock edge the sniffer missed, always while the printer is busy, with normal polls on both sides. (The BitBoy's 43 replies also match.) The captures have no timestamps, so the replay adjusts time only, and logs each adjustment (`sniffs/README.md`). What the real printer confirms:
+- the status sequence of section 6: 0x08 from the second data packet on, 0x04 hidden in the replies to the empty data packet and to Print, busy appearing only after Print (Roadsters Trophy sends two polls right after Print and gets 0x04, 0x04, then 0x06);
+- the idle reset: in 22 places the real printer dropped 0x04 with no Init. In the firmware only the idle reset does that, after 124 to 134 ms of silence in the emulator (13 ticks of 10.24 ms, measured in 1 ms steps), so the game was silent at least that long there;
+- Init during a print refused with 0x08 set (Asteroids: status 0x0E), data during a print ignored, and the first data packet after that job abandoned with `FF FF` (Asteroids, twice: section 5);
+- an empty data packet before any Init (Pokémon Trading Card Game), compressed packets of any length (Pokémon Trading Card Game, Tales of Phantasia), Break (Tsuri Sensei 2).
+
+**Variants used by the games** (`sniffs/variants.md`):
+- **Link rate:** Normal (8,192 Hz, about 1 ms per byte) or Double (16,384 Hz, Game Boy Color double-speed mode, 0.5 ms per byte), from the owner's table of printer games; the Double captures are replayed at 0.5 ms per byte.
+- **Waiting for the print:** most games send status packets while the printer is busy; five send nothing until the print is over (Alice in Wonderland, Tarzan, Hello Kitty no Magical Museum, McDonald's Monogatari, and the last print of Pokémon Trading Card Game). Some games send a status poll between the empty data packet and Print. How often the other games poll, and whether they pause within a print, cannot be told from the captures: only the order of the packets is known.
+- **Print arguments:** always 1 copy; margins 0x00, 0x03, 0x04, 0x10, 0x11, 0x13; palettes 0xE4, 0x00 (same as 0xE4), 0xD2, 0x47, 0xE1, 0x27, and the two-colour 0x03, 0x30, 0x07; exposures 0x1A–0x7F, and 0x80 (Asteroids, Mary-Kate & Ashley, Zelda), which the firmware replaces by 0x40.
+- **Data:** 640-byte uncompressed packets, except in the two compressed games (variable lengths).
+
+**Timing.** Only the Game Boy Camera's timing is known, because its code is disassembled (camera disassembly docs §17.10, measured on the Hello Kitty Pocket Camera, whose printer code is the Japanese Camera's): a byte takes 0.98 ms on the link and starts up to 1.34 ms after the previous one; between two status polls the Camera is silent for 90.2 ms, so it polls about every 103.6 ms; its longest silence before Print is 90.2 ms, well inside the 123–133 ms idle reset. The six Camera prints of the captures with a real printer (two Game Boy Camera captures and the Hello Kitty Pocket Camera: 9, 3, 7, 5, 9 and 1 bands, various margins) were printed in the emulator with cam revolutions from 200 to 320 encoder pulses (`sniffs/cam_period_fit.py`):
+- with 276 pulses or more, all six busy times match the real number of busy polls to within 0.6 of a poll; with 270 or fewer the error is 3 to 6 polls, because the end of the job is rounded to the cam and the rounding then falls differently;
+- the polls give the ratio of the revolution to the poll period, not each one: 276–288 pulses fit equally well with a poll period of 102–107 ms. With the measured 103.6 ms the best fit is 278–280 pulses, so the emulator now uses **280 pulses (1.12 s per revolution at 4 ms per pulse)**. A margin unit then takes 1.12 s and a band 1.15 s (288 pulses), the "about one second per packet, a feed counting as one packet" of the owner's real printer.
+
+A timed capture of the link (clock and both data lines) during a Camera print would fix the pulse count: it gives the real poll period and the real busy time directly.
