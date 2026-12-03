@@ -78,4 +78,4 @@ Only Python 3 is needed (`make` is optional: `python3 tools/t870asm.py src/main.
 - The owner's photos of the printer board (`hardware/`) and scope measurements of the head strobes (4 ms per pixel column; 1.56 / 1.20 / 0.96 ms at exposure 64) made by [Furrtek](https://furrtek.org/?a=gbprinter&i=2).
 - [Game-Boy-Camera-disassembly](https://github.com/Raphael-Boichot/Game-Boy-Camera-disassembly): the disassembly playbook (levels L0–L6) and the C / I / ? evidence tags followed here.
 - [Game Boy Printer sniffer](https://github.com/mofosyne/GameboyPrinterSniffer): sniff packet communications between real Game Boy and real Game Boy Printer captured with an Arduino Uno.
-<!-- CLAUDE-FIXME: go confront your findings to real packets sniffed with an Arduino -->
+<!-- CLAUDE-FIXME: go confront your findings to real packets sniffed with an Arduino, and document the variants somewhere. Knowing the clock timings from the real Game Boy Camera from the camera disassembly, refine the timings on the printer side if you can. Ask for real datalogs on the serial cable if you need, I can measure them -->
