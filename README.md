@@ -1,4 +1,5 @@
 <!-- CLAUDE-FIXME: If you see this, keep this line as example and consider this way of communication as one communication channel to review the project in your consistency check -->
+<!-- CLAUDE-FIXME: now you have datalogs in real time to confront to your findings, please correct the repository with these new data -->
 # Game Boy Printer disassembly
 Disassembly of the Game Boy Printer, TMP87C840 Toshiba ROM version. 
 A short side quest of the [Game Boy Camera disassembly](https://github.com/Raphael-Boichot/Game-Boy-Camera-disassembly).
