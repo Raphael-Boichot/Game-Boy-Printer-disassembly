@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Read a logic-analyser capture of printer_tester.ino and write what the real printer answered.
 
-  python3 hardware_tests/analyse_tester.py hardware_tests/captures/NAME.sal hardware_tests/results/NAME.md
+  python3 hardware_tests/analyse_tester.py hardware_tests/captures/NAME.sal hardware_tests/results/NAME.md [--tests 0,15]
+
+--tests gives the sketch's RUN_TESTS of that run (default: 0 to 14, the full run of the first capture).
 
 The tests are cut at the 2 s silences the tester leaves between them (1.9 to 2.5 s). For every test: each packet with the
 printer's reply (runs of identical status polls folded), the bytes the printer sent outside packets, and the
@@ -42,6 +44,7 @@ def table(E, label):
 
 if __name__ == '__main__':
     src, out = sys.argv[1:3]
+    order = [int(x) for x in sys.argv[sys.argv.index('--tests') + 1].split(',')] if '--tests' in sys.argv else list(range(15))
     B, odd = decode_bytes(src); pk, stray = packets(B)
     t, si, so = B['t'], B['sin'], B['sout']
     inpk = np.zeros(len(t), bool)
@@ -68,7 +71,8 @@ if __name__ == '__main__':
         seg.append(p); last_end = p['t'] + p['dur']
     segs.append(seg)
     L += ['## The tests', '']
-    for k, sg in enumerate(segs):
+    for n, sg in enumerate(segs):
+        k = order[n] if n < len(order) else -1
         L += ['### Test %d (from %.3f s)' % (k, sg[0]['t']), '', '```']
         prev, run = None, 0
         for p in sg:
