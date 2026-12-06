@@ -25,8 +25,8 @@ const byte LED_PIN = 13;
 const byte MARK_PIN = 5;  // optional analyser channel: test markers
 
 // The tests run at power-on, in this order. Test 0 waits until the printer answers; keep it first.
-// Full run: { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25 }
-const byte RUN_TESTS[] = { 0, 25 };
+// Full run below; for a single test, e.g. { 0, 25 }
+const byte RUN_TESTS[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25 };
 const byte HALF_US = 30; // half a bit: about 61 us per bit with the pin overhead, the Game Boy's double speed
 
 // Types first: the Arduino IDE puts its function prototypes before the first function,
