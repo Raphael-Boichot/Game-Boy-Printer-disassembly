@@ -1,0 +1,14 @@
+1 detection 0.5 s after power-on: reply FF FF; at 3 s: 81 00
+2 after a finished job: status 81 04, Init 81 04, status 81 00
+3 Init 81 00, data 81 00, status 81 00, status 81 00, data 81 00, empty data 81 08, status 81 04
+4 Print with no empty data packet: reply 81 18, status 200 ms later 81 00
+5a after a job: status 81 04, 16 x 0x00 -> printer sent 00 FF, status 81 00
+5b while printing: status 81 06, 16 x 0x00, then polls every 50 ms: FF FF from 0.05 s, 81 04 from 0.75 s
+6 one data packet of 0x3FF bytes: reply 81 00, status 81 00, bytes stored 1023
+7 ten 640-byte data packets: last reply 81 08, bytes stored 5760 (= 9 bands, 160 x 144 pixels)
+8 head ADC 40 black      on-time 0x00 1.43 ms, 0x40 1.71 ms, 0x7F 2.00 ms: -17 % / +17 %
+8 head ADC 40 dark grey  on-time 0x00 1.05 ms, 0x40 1.33 ms, 0x7F 1.52 ms: -21 % / +14 %
+8 head ADC 40 light grey on-time 0x00 0.67 ms, 0x40 0.95 ms, 0x7F 1.24 ms: -30 % / +30 %
+8 head ADC 80 black      on-time 0x00 1.71 ms, 0x40 2.00 ms, 0x7F 2.19 ms: -14 % / +10 %
+8 head ADC 80 dark grey  on-time 0x00 1.24 ms, 0x40 1.52 ms, 0x7F 1.80 ms: -19 % / +19 %
+8 head ADC 80 light grey on-time 0x00 0.86 ms, 0x40 1.14 ms, 0x7F 1.43 ms: -25 % / +25 %

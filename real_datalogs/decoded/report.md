@@ -89,3 +89,14 @@ At double speed while printing, by the silence the Game Boy leaves between the c
 | Love_hina_pocket | 305.2 us | 429 | 0 |
 
 The broken replies read `01 06` (126), `40 83` (18), `C0 83` (7), `01 02` (2), `01 03` (1). Of the 56 stray bytes inside these packets, 56 are the previous Game Boy byte shifted right by one bit.
+
+## Replies of Pan Docs' example sequence
+
+The status byte of the real replies (every session, packets whose reply starts `0x81`):
+
+- poll after data: `00` x224.
+- Init: `00` x105, `04` x37, `0E` x2.
+- empty data after data: `08` x108.
+- empty data after a status poll or Init: `00` x44.
+- Print after the empty data packet: `08` x99, `00` x23.
+- Print after a status poll: `04` x30.

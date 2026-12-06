@@ -141,5 +141,29 @@ for gp, nm, n, nb in sorted(gaprow):
     L.append('| %s | %.1f us | %s | %d |' % (nm, gp, '{:,}'.format(n), nb))
 L += ['', 'The broken replies read %s. Of the %d stray bytes inside these packets, %d are the previous Game Boy byte shifted right by one bit.' % (
     ', '.join('`%s` (%d)' % (s, c) for s, c in sorted(sig.items(), key=lambda x: -x[1])), echo[0], echo[1])]
+# ---------------------------------------------------------------- replies of Pan Docs' example sequence (section 17)
+ex = {k: {} for k in ('poll after data', 'Init', 'empty data after data', 'empty data after a status poll or Init',
+                      'Print after the empty data packet', 'Print after a status poll')}
+for f in sorted(glob.glob(os.path.join(dec, '*_packets.csv'))):
+    rows = list(csv.DictReader(open(f)))
+    for a, b in zip(rows, rows[1:]):
+        if b['reply_1'] != '81':
+            continue
+        empty = lambda r: r['name'] == 'DATA' and int(r['length']) == 0
+        k = None
+        if b['name'] == 'INQUIRY' and a['name'] == 'DATA' and not empty(a):
+            k = 'poll after data'
+        elif b['name'] == 'INIT':
+            k = 'Init'
+        elif empty(b):
+            k = 'empty data after data' if a['name'] == 'DATA' else 'empty data after a status poll or Init' if a['name'] in ('INQUIRY', 'INIT') else None
+        elif b['name'] == 'PRINT':
+            k = 'Print after the empty data packet' if empty(a) else 'Print after a status poll' if a['name'] == 'INQUIRY' else None
+        if k:
+            ex[k][b['status']] = ex[k].get(b['status'], 0) + 1
+L += ['', '## Replies of Pan Docs\' example sequence', '',
+      'The status byte of the real replies (every session, packets whose reply starts `0x81`):', '']
+for k, v in ex.items():
+    L.append('- %s: %s.' % (k, ', '.join('`%s` x%d' % (s, n) for s, n in sorted(v.items(), key=lambda x: -x[1]))))
 open(out, 'w').write('\n'.join(L) + '\n')
 print('\n'.join(L))

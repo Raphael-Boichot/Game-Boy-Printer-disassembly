@@ -42,7 +42,7 @@ The whole ROM drawn as Game Boy 2bpp tiles (16 bytes per tile, 32 tiles = 0x200 
 | [`tools/trace.py`](tools/trace.py) | The first plain tracer (unnamed listing), kept for reference |
 | [`tools/rom_map.py`](tools/rom_map.py) | Draws `rom_layout_map.png` from the ROM, the listing and `symbols/` |
 | [`tools/check_repo_consistency.py`](tools/check_repo_consistency.py) | Consistency check: quoted numbers, fresh generated files, links, builds (`--slow` re-runs the emulator checks) |
-| [`emulator/`](emulator/) | Emulator that runs this ROM on an emulated TMP87C840 and talks to it like a Game Boy; `claims.py` checks the protocol reference against the firmware (27 checks, all matching) |
+| [`emulator/`](emulator/) | Emulator that runs this ROM on an emulated TMP87C840 and talks to it like a Game Boy; `claims.py` checks the protocol reference against the firmware (27 checks, all matching); `pandocs_check.py` runs the cases of the Pan Docs comparison |
 | [`sniffs/`](sniffs/) | Real Game Boy ↔ printer captures (the Arduino sniffer below, no timestamps) replayed through the firmware: every reply compared, the games' protocol variants (`Printer_protocol.md` section 15) |
 | [`real_datalogs/`](real_datalogs/) | The owner's logic-analyser captures (Saleae `.sal`, 24 MHz) of real Game Boys printing on a real printer, decoded and replayed through the firmware at the real time of every byte (`real_datalogs/README.md`, `Printer_protocol.md` section 16) |
 | [`tools/sal_read.py`](tools/sal_read.py) | Reads a Saleae Logic 2 `.sal` capture without the Saleae software (from the Game Boy Camera disassembly) |
@@ -53,7 +53,7 @@ The whole ROM drawn as Game Boy 2bpp tiles (16 bytes per tile, 32 tiles = 0x200 
 | [`printer_test_image.png`](printer_test_image.png) | The built-in self-test image (ROM 0xDDEE-0xE06D, 160 x 16 px), drawn 4x |
 | [`rom_layout_map.png`](rom_layout_map.png) | ROM layout map: the 32 KB ROM as Game Boy tiles, tinted by code, jump tables, tables, graphics, vectors and fill |
 
-All of this is AI work, from reading the code, running it in the emulator, the board schematic, real strobe measurements and the owner's real-time captures of 19 print sessions (`Printer_protocol.md` section 16); the remaining points to check on real hardware are in `Printer_protocol.md` section 12.
+All of this is AI work, from reading the code, running it in the emulator, the board schematic, real strobe measurements and the owner's real-time captures of 19 print sessions (`Printer_protocol.md` section 16); the remaining points to check on real hardware are in `Printer_protocol.md` section 12. Where the firmware and the community reference (Pan Docs) disagree, `Printer_protocol.md` section 17 lists every point; the firmware is taken as the truth.
 
 ## Building
 

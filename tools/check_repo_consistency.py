@@ -2,7 +2,7 @@
 generated files against a fresh run, links, symbol files, builds.
 
 usage: python3 tools/check_repo_consistency.py [--slow]
-  --slow also re-runs the emulator checks (claims.py, strobe_check.py, relocation_test.py; ~15 min)
+  --slow also re-runs the emulator checks (claims.py, strobe_check.py, pandocs_check.py, relocation_test.py; ~20 min)
 Prints one line per check (ok / FAIL) and exits with the number of failures.
 """
 import csv, hashlib, io, os, re, subprocess, sys, contextlib
@@ -193,6 +193,32 @@ if gr:
     need('rt-dblidle', proto, r'no broken `0x81` in the (\d+) packets at double speed while idle', (tab[('double', 'idle')][0],))
 else:
     res('rt-hamster', False, 'reply-silence table not found in report.md')
+# ---------------------------------------------------------------- section 17, Pan Docs against the firmware
+s17 = proto[proto.index('## 17. Pan Docs'):] if '## 17. Pan Docs' in proto else ''
+for key, label in (('poll after data', 'Real replies to a status poll right after a data packet: '), ('Init', 'Real replies to Init: '),
+                   ('empty data after data', 'empty data after data '), ('empty data after a status poll or Init', 'empty data after a status poll or Init '),
+                   ('Print after the empty data packet', 'Print after the empty data packet '), ('Print after a status poll', 'Print after a status poll ')):
+    mm = re.search(r'^- %s: (.*)\.$' % re.escape(key), rep, re.M)
+    res('pd-' + key.split()[0].lower() + str(len(key)), bool(mm) and (label + mm.group(1)) in s17, '%s%s' % (label, mm.group(1) if mm else 'not in report.md'))
+po = rd('emulator/pandocs_output.txt')
+def pd(name, pat_out, make):
+    mm = re.search(pat_out, po)
+    exp = make(*mm.groups()) if mm else None
+    res(name, bool(exp) and exp in s17, 'expected in section 17: %s' % exp)
+pd('pd-detect', r'0\.5 s after power-on: reply (\w\w \w\w)', lambda a: '0.5 s after power-on: `%s`' % a)
+pd('pd-init', r'status 81 (\w\w), Init 81 (\w\w), status 81 (\w\w)', lambda a, b, c: 'status `%s`, Init `%s`, then status `%s`' % (a, b, c))
+pd('pd-noend', r'no empty data packet: reply 81 (\w\w)', lambda a: 'Print reply `%s`' % a)
+pd('pd-zero', r'after a job: status 81 (\w\w), 16 x 0x00 -> printer sent 00 FF, status 81 (\w\w)', lambda a, b: 'status `%s`, sixteen `00`, status `%s`' % (a, b))
+pd('pd-zerobusy', r'polls every 50 ms: FF FF from [\d.]+ s, 81 (\w\w) from', lambda a: '`FF FF` to every poll until the job ended, then `%s`' % a)
+pd('pd-big', r'0x3FF bytes: reply 81 00, status 81 00, bytes stored (\d+)', lambda a: 'one packet of 0x3FF bytes, %s bytes stored' % fmt(int(a)))
+pd('pd-ten', r'ten 640-byte data packets: last reply 81 \w\w, bytes stored (\d+) \(= 9 bands, 160 x 144', lambda a: 'ten 640-byte packets, %s bytes stored' % fmt(int(a)))
+ex8 = [tuple(int(x) for x in m) for m in re.findall(r'^8 .*: ([+-]\d+) % / ([+-]\d+) %$', po, re.M)]
+if ex8:
+    lo = sorted(-a for a, b in ex8); hi = sorted(b for a, b in ex8)
+    exp = '%d to %d %% shorter at 0x00 and %d to %d %% longer at 0x7F' % (lo[0], lo[-1], hi[0], hi[-1])
+    res('pd-expo', exp in s17, 'expected in section 17: %s' % exp)
+else:
+    res('pd-expo', False, 'no exposure lines in emulator/pandocs_output.txt')
 fitc = list(csv.DictReader(open(os.path.join(ROOT, 'real_datalogs', 'decoded', 'mech_fit.csv'))))
 revs = [float(r['revolution_s']) for r in fitc]
 need('rt-fit-csv', rep, r'revolution ([\d.]+) to ([\d.]+) s depending', ('%.3f' % min(revs), '%.3f' % max(revs)))
@@ -230,7 +256,7 @@ need('adc-range', proto, r'outside (0x35–0xD7) → "other error"', ('0x35–0x
 # ---------------------------------------------------------------- statements known to be wrong must not come back
 STALE = ['10 per pixel row', '10 bursts per row', 'regenerates the listing exactly', '30-entry', 'V_FFxx',
          'probably paper', 'Print | 0x0C', 'stops printing within', 'not done: the build only reads', 'Tab_PlaneCombine',
-         'reports 0x80 at power-on', "owner's scope", 'waiting for human validation', 'replies 0xFF once', 'was not used and is the reference', 'That is why the code compares against 0x11', 'about 2.5 s after power-on', 'with a 1 s cam revolution', 'The emulator uses 250 pulses', '`cam_period` = 250', 'end of print (none of these while jammed)', 'could not fit into the print at 1 ms per byte', 'Implied poll period', 'a clock edge the sniffer missed', 'sniffer glitches']
+         'reports 0x80 at power-on', "owner's scope", 'waiting for human validation', 'replies 0xFF once', 'was not used and is the reference', 'That is why the code compares against 0x11', 'about 2.5 s after power-on', 'with a 1 s cam revolution', 'The emulator uses 250 pulses', '`cam_period` = 250', 'end of print (none of these while jammed)', 'could not fit into the print at 1 ms per byte', 'Implied poll period', 'a clock edge the sniffer missed', 'sniffer glitches', 'clears image memory and pointers']
 for md in ('README.md', 'Printer_protocol.md', 'src/README.md', 'symbols/README.md', 'emulator/README.md', 'sniffs/README.md'):
     hits = [x for x in STALE if x in rd(md)]
     res('stale', not hits, '%s: %s' % (md, hits if hits else 'no known-wrong statement'))
@@ -245,7 +271,7 @@ o = run(['tools/trace.py', os.path.join(ROOT, 'TMP87C840_Toshiba_printer_ROM.bin
 res('trace.py', o.returncode == 0, 'plain tracer runs (%s)' % (o.stderr.strip().splitlines()[0] if o.stderr else ''))
 
 if SLOW:
-    for script, ok_text in (('claims.py', '0 differ'), ('strobe_check.py', 'temp ADC 80 light'), ('relocation_test.py', 'same behaviour')):
+    for script, ok_text in (('claims.py', '0 differ'), ('strobe_check.py', 'temp ADC 80 light'), ('pandocs_check.py', 'ADC 80 light'), ('relocation_test.py', 'same behaviour')):
         o = run([script], cwd=os.path.join(ROOT, 'emulator'))
         res('emu-' + script, ok_text in o.stdout, o.stdout.strip().splitlines()[-1] if o.stdout else o.stderr[-200:])
 
