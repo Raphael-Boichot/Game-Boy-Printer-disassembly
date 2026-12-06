@@ -10,6 +10,7 @@ The owner's logic-analyser recordings (Saleae Logic, 24 MHz, 2026-12-04/05) of t
 | `decoded/jobs.csv` | Every PRINT: copies, margins, bands, and the window in which the real job ended (the last reply with busy, the first without) |
 | `decoded/mech_fit.csv` | The length of the real jobs fitted per session: revolution time and the encoder period it gives at 280 pulses per turn |
 | `decoded/report.md` | What the captures show against the firmware; quoted in `Printer_protocol.md` section 16 |
+| `decoded/reply_bytes.csv` | The first reply byte of every packet, over these captures and the hardware tester's (`hardware_tests/captures/`); quoted in section 3 |
 
 The per-byte arrays (`*_bytes.npz`, 4 MB) and the replay results are not committed: they are regenerated from the `.sal` files.
 
@@ -21,6 +22,7 @@ python3 tools/datalog_jobs.py real_datalogs/decoded real_datalogs/decoded/jobs.c
 python3 tools/datalog_mech_fit.py real_datalogs/decoded/jobs.csv real_datalogs/decoded/mech_fit.csv
 python3 tools/datalog_replay_all.py real_datalogs/decoded real_datalogs/decoded/mech_fit.csv /tmp/replay    # about an hour, two at a time
 python3 tools/datalog_report.py real_datalogs/decoded /tmp/replay real_datalogs/decoded/report.md
+python3 tools/datalog_reply_bytes.py real_datalogs/decoded/reply_bytes.csv
 ```
 
 - **Decoding** (`tools/real_datalogs.py`). `tools/sal_read.py` (copied from the Game Boy Camera disassembly, where the `.sal` format was reverse-engineered) gives the transitions of each channel. A bit is read on SOUT and SIN just before each rising clock edge; a run of rising edges with no gap longer than three bit periods is cut into bytes of 8 bits; packets start at `88 33`.

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Expected replies of hardware_tests/printer_tester/printer_tester.ino, from the firmware run in the emulator.
 
-  python3 expected.py [ROM] > expected.txt      (a few minutes)
+  python3 expected.py [ROM] [TEST ...] > expected.txt      (a few minutes; all tests when none is given)
 
-Each test is the sketch's sequence with the sketch's delays; a byte takes 0.6 ms (8 bits of 61 us plus the
-Arduino's overhead). Test 14 (reply timing) has no expectation here: the emulator's exchange is instantaneous.
+Each test is the sketch's sequence with the sketch's delays; a byte takes 0.6 ms (the analyser measures
+8 bits of 80.7 us, 0.65 ms). Poll times are counted as polls x 100 ms (the real poll period is about 112 ms). Test 14 (reply timing) has no expectation here: the emulator's exchange is instantaneous.
 """
 import copy, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'emulator'))

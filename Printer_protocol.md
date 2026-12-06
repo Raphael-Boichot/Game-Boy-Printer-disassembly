@@ -1,8 +1,8 @@
 # Game Boy Printer firmware: protocol reference
 
-*Reverse-engineered from the printer's mask ROM (Toshiba TMP87C840, 32 KB, `TMP87C840_Toshiba_printer_ROM.bin`, md5 `aa393ec87ccb4220200255ab5adf8ac9`). Started 2026-10-25, finished 2026-11-02. AI work: written from static reading of the code, then checked by running this ROM in a TLCS-870 emulator (`emulator/`, section 14) and against strobe measurements on a real printer by [Furrtek](https://furrtek.org/?a=gbprinter&i=2). The points that still need a real printer are listed in section 12.*
+*Reverse-engineered from the printer's mask ROM (Toshiba TMP87C840, 32 KB, `TMP87C840_Toshiba_printer_ROM.bin`, md5 `aa393ec87ccb4220200255ab5adf8ac9`). Started 2026-10-25; the disassembly was finished on 2026-11-02, the real-printer checks of sections 15–17 were added on 2026-12-04/06. AI work: written from static reading of the code, then checked by running this ROM in a TLCS-870 emulator (`emulator/`, section 14), against strobe measurements on a real printer by [Furrtek](https://furrtek.org/?a=gbprinter&i=2), against the owner's captures of real games printing (sections 15 and 16), and on the owner's printer driven by an Arduino tester (`hardware_tests/`). The points that still need a real printer are listed in section 12.*
 
-Evidence tags as in the [Game Boy Camera disassembly](https://github.com/Raphael-Boichot/Game-Boy-Camera-disassembly): **C** = code-traced (read in straight-line code) or reproduced by running the firmware in the emulator, **I** = inferred, **?** = inconclusive. Section 12 gives the tag of each group of findings; section 14 lists what the emulator reproduced.
+Evidence tags as in the [Game Boy Camera disassembly](https://github.com/Raphael-Boichot/Game-Boy-Camera-disassembly): **C** = code-traced (read in straight-line code), reproduced by running the firmware in the emulator, or seen on a real printer (the sentence names the source: code, emulator, analyser, tester), **I** = inferred, **?** = inconclusive. Section 12 gives the tag of each group of findings; section 14 lists what the emulator reproduced.
 
 This document derives the Game Boy Printer protocol from the printer's own firmware. It confirms the documented protocol and adds the edge cases an accurate emulator (for example a BGB print interceptor) needs. All addresses are CPU addresses in the ROM (0x8000–0xFFFF) unless they are below 0x1000, which are RAM or registers.
 
@@ -12,7 +12,7 @@ This document derives the Game Boy Printer protocol from the printer's own firmw
 
 | Topic | Firmware behaviour | Where |
 |---|---|---|
-| Sync | two separate bytes, 0x88 then 0x33, each tested on its own (not a 16-bit word). A bad first **or second** byte puts the printer in "reply 0xFF" mode until the line goes quiet, and **posts an Init if the printer is idle** | B38A, B3BF |
+| Sync | two separate bytes, 0x88 then 0x33, each tested on its own (not a 16-bit word). A bad first **or second** byte puts the printer in "reply 0xFF" mode until the line goes quiet, and **posts an Init if the printer is not printing** (section 9) | B38A, B3BF |
 | Header | command, compression flag, length as two bytes, **low byte first** (640 = `80 02`) | B3E2–B4C2 |
 | Checksum | sum of command, compression, both length bytes and every payload byte, kept modulo 0x10000; sent as two bytes, **low byte first** | accumulator at 0x414 |
 | Reply | `0x81` then the status byte, in the two byte slots after the checksum | B691 |
@@ -25,7 +25,7 @@ This document derives the Game Boy Printer protocol from the printer's own firmw
 | Print preconditions | Print needs an empty data packet first and at least 4 argument bytes; otherwise packet error and nothing prints | B74F |
 | Palette 0x00 | means "no remapping", identical to 0xE4 | 8EC8 |
 | Inter-byte timeout | hardware timer TC4 restarted on every byte; if it expires mid-packet, the packet is aborted and its data rolled back | vector FFEA → B99E |
-| Idle reset | 12–13 main-loop ticks (≈123–133 ms at 8 MHz) with no byte while not printing clear memory and status, as an Init would | 82DC |
+| Idle reset | 12–13 main-loop ticks (≈123–133 ms at 8 MHz) with no byte while not busy clear the image-memory pointers and the status, as an Init would | 82DC |
 | Inter-byte limit | 20 × 2048 / fc = 5.12 ms (8 MHz crystal) | TC4 |
 | Power-on lockout | until the mechanism has finished its start-up sequence, every packet is answered 0xFF | B399 |
 
@@ -33,7 +33,7 @@ This document derives the Game Boy Printer protocol from the printer's own firmw
 
 ## 2. Firmware and hardware
 
-The printer runs a **Toshiba TLCS-870** 8-bit microcontroller, not a Z80/SM83. The 32 KB ROM is mapped at 0x8000–0xFFFF; reset vector 0xFFFE → 0x8000. Code and data end at 0xE070; 0xE071–0xFFDF (8,047 bytes, including the unused CALLV table at 0xFFC0) is 0xFF fill, and the interrupt vectors fill 0xFFE0–0xFFFF. Register names follow MAME's TMP87PH40AN model (the one-time-programmable version of the same chip) and the Toshiba datasheet (`TMP87C840_Toshiba.pdf`, a scan); the register addresses, the timer clocks, the watchdog codes, the SIO and ADC control bits and the register-bank layout were checked against its figures.
+The printer runs a **Toshiba TLCS-870** 8-bit microcontroller, not a Z80/SM83. The 32 KB ROM is mapped at 0x8000–0xFFFF; reset vector 0xFFFE → 0x8000. Code and data end at 0xE070; 0xE071–0xFFDF (8,047 bytes, including the unused CALLV table at 0xFFC0) is 0xFF fill, and the interrupt vectors fill 0xFFE0–0xFFFF. Register names follow MAME's TMP87PH40AN model (the one-time-programmable version of the same chip) and the Toshiba datasheet (`TMP87C840_Toshiba.pdf`, a scan, not in this repository: it is in the owner's source pack, README Sources); the register addresses, the timer clocks, the watchdog codes, the SIO and ADC control bits and the register-bank layout were checked against its figures.
 
 Boot (0x8000): `di`, `ld SP,$043F`, watchdog disabled by writing 0xB1 to WDTCR2 (0x35), ports configured, RAM 0x0048–0x043F cleared, SRAM test, timers and SIO2 configured, ADC battery check, then the main loop at 0x80D5.
 
@@ -52,7 +52,7 @@ Boot (0x8000): `di`, `ld SP,$043F`, watchdog disabled by writing 0xB1 to WDTCR2 
 | ADC channel 0 | ADCCR 0x0E = 0x00, result 0x0F | thermistor TH1 on P60 (to GND, 10 kΩ pull-up): outside 0x35–0xD7 → "other error" (0x40); indexes the heat-time tables (colder = higher reading = longer strobes) |
 | ADC channel 1 | ADCCR 0x0E = 0x01 | battery through the divider R26/R27 on P61; ≤ 0x7E → "low battery" |
 | Port P2 bit 0 | 0x02 bit 0 | front button SW1 (P20, also the INT5 pin: wakes the CPU from idle) |
-| Port P5 | 0x05 | bit0 encoder (CN1 pin 3 through Q10, INT3); bit1 cam sensor (CN1 pin 5, INT4); bit2 motor (Q6–Q9 drive CN1 pin 2: 0 = run, 1 = brake); bit3 power hold (supply of the head and LED1; cleared after long idle and on low battery: inferred) |
+| Port P5 | 0x05 | bit0 encoder (CN1 pin 3 through Q10, INT3); bit1 cam sensor (CN1 pin 5, INT4); bit2 motor (Q6–Q9 drive CN1 pin 2: 0 = run, 1 = brake); bit3 power hold (supply of the head and LED1; cleared on low battery and, in the idle state, after 27 encoder pulses with no job (section 9); its effect is inferred) |
 | Ports P0/P1 | 0x00/0x01 (QFP pins 3–18) | the 16 head strobe lines, one per band row, written from tables by the TC1 interrupt; P00–P07 → TD62593A IC6 → head connector CN2 pins 18–11, P10–P17 → IC5 → CN2 pins 10–3; CN2 pins 1–2 = head supply |
 
 ### Interrupt vectors
@@ -101,7 +101,7 @@ The printer is the clocked side (the Game Boy drives the clock), and its serial 
   - clears `D9.7` ("packet in progress").
 
   With TC4CR = 0xD0 (clock fc/2¹¹) and the 8 MHz crystal this is 20 × 256 µs = **5.12 ms**; the emulator accepts a 5.1 ms gap and aborts above it.
-- **Activity counter:** every byte reloads the counter at 0x041C with 0xF3. The main loop increments it once per tick while the printer is **not** busy; when it wraps to 0 (13 ticks of silence; one tick = TREG2 10 × fc/2¹³ = 10.24 ms, so 123–133 ms after the last byte; 125–126 ms in the emulator) the receive state is reset (section 9). Every byte counts as activity, so a Game Boy that keeps polling status never triggers it.
+- **Activity counter:** every byte reloads the counter at 0x041C with 0xF3. The main loop increments it once per tick while the printer is **not** busy; when it wraps to 0 (13 ticks of silence; one tick = TREG2 10 × fc/2¹³ = 10.24 ms, so 123–133 ms after the last byte, depending on where the silence starts against the tick: 124–134 ms in the emulator's runs, 124–125 ms on the owner's printer, hardware tester test 16) the receive state is reset (section 9). Every byte counts as activity, so a Game Boy that keeps polling status never triggers it.
 
 ---
 
@@ -145,23 +145,23 @@ The receiver validates the command while the packet arrives, sends the reply, an
 
 | Cmd | Name | Accepted when | Effect | Rejected when |
 |---|---|---|---|---|
-| 0x01 | Init | not busy (`Status.6`, B4F3) | clears the image-memory pointers (not the memory itself, section 7), "image data full", "unprocessed data" (unless jammed), packet error, break flag, copy count | while busy (printing or feeding): payload dropped, **"unprocessed data" (0x08) set** in that reply, no init |
-| 0x02 | Print | not printing, empty data packet already received, length ≥ 4 | main loop takes the 4 arguments (section 8) and starts; clears "unprocessed data" | no end-of-data packet, or length < 4 → packet error; while printing → ignored |
-| 0x04 | Data (len > 0) | not printing, no end-of-data yet, compression 0/1, length < 0x400, no break pending | payload streamed into image memory | after end-of-data, compression > 1, after a break → packet error; while printing → ignored |
+| 0x01 | Init | not busy (`Status.6`, B4F3) | clears the image-memory pointers (not the memory itself, section 7), "image data full", "unprocessed data" (unless jammed), packet error, break flag, copy count | while busy (printing or feeding): payload dropped, **"unprocessed data" (0x08) set** in that reply, no init; length ≥ 0x400 → packet error, no init. Not busy when its header arrived but busy when it ends (a Print just before): deferred to the end of the job (`InitDeferred`, B6F4) |
+| 0x02 | Print | not printing, empty data packet already received, length ≥ 4 | main loop takes the 4 arguments (section 8) and starts; clears "unprocessed data" (not when it is a feed-only Print: 0 copies or no image data) | no end-of-data packet, or length < 4 or ≥ 0x400 → packet error; while printing → ignored |
+| 0x04 | Data (len > 0) | not busy (`Status.6`, B505), no end-of-data yet, compression 0/1, length < 0x400, no Break block | payload streamed into image memory | after end-of-data, compression > 1, while the Break block is set → packet error; while busy (printing, feeding, homing) → ignored |
 | 0x04 | Data (len = 0) | compression = 0, first one since init | sets "image data full" (0x04) = end of data; enables Print | a second empty packet, or compression ≠ 0 → packet error |
-| 0x08 | Break | always | if printing: stops the job, clears busy and "unprocessed data". Only a Break that arrives while a band is printing (not during a feed, not while idle; `Cmd_Break`) also blocks data packets (packet error) until the next Init or the idle reset; a real printer accepted data after a Break during the first feed and after a Break while idle (hardware tester test 22), and after a Break while a band printed it finished that band, then answered the next data packet with a packet error (`81 14`) until 300 ms of silence had passed (test 25) | length ≥ 0x400 → packet error |
+| 0x08 | Break | always | during a job: stops it, clears busy and "unprocessed data". A Break during a Print job (`JobFlags.Printing`: its margins included) also blocks data packets (packet error) until the next Init or the idle reset; a Break during a feed-only job or a button feed (`Feeding`), during homing or while idle does nothing of the kind (`Cmd_Break`, 85FD). On a real printer (hardware tester): data 7 ms after a Break while idle was accepted (test 22); after a Break while a band printed, the printer finished that band and answered data with a packet error (`81 14`) until a silence long enough for the idle reset (the tester waited 300 ms), then accepted it (test 25) | length ≥ 0x400 → packet error |
 | 0x0F | Status / NUL | always | reply only; if not printing and not jammed, also clears "unprocessed data" | length ≥ 0x400 → packet error |
 | other | — | — | checksummed and acknowledged with a normal reply; nothing else happens | — |
 
 Notes:
 
-- Commands 0x01, 0x08, 0x0F and unknown commands may carry a payload; up to 4 bytes are kept and the rest only summed.
+- Commands 0x01, 0x02, 0x08 and 0x0F may carry a payload; up to 4 bytes are kept (`PktArgs`) and the rest only summed. An unknown command's payload, and that of an Init while busy or a Print while printing, is only summed. Init, Print, Break and status packets of 0x400 bytes or more are packet errors; an unknown command has no length limit.
 - **Data after a print, without Init:** the Print command sets flag `E1.0`. The next data packet then either:
   - starts a new image automatically (memory pointers reset), if nothing is unprocessed; or
   - is abandoned before its first payload byte (reply 0xFF; the remaining bytes then hit sync-loss mode), if "unprocessed data" is set.
 
-  "Unprocessed data" survives the end of a job (only a status poll, Init, Break or the idle reset clears it), so a game that sent Init while the printer was busy (which sets 0x08) and then streams data right after the job gets `FF FF`: the real printer does this in the Asteroids capture, twice (section 15). In the emulator the data is abandoned when it comes within about 120 ms of the previous packet, and accepted after a longer gap (the idle reset has cleared 0x08 by then).
-- **Init in the first ~10 ms after Print** (before busy is set) is carried out at once (status 0x00) and the print still runs; from 20 ms on it is refused and sets 0x08 (emulator; on a real printer, hardware tester test 18: an Init 3 ms after the Print packet replied `00` and the band printed, with the polls showing `02` (busy without 0x04); an Init 38 ms after it replied `0A` and the polls showed `0E`).
+  "Unprocessed data" survives the end of a job (only a status poll, Init, a Break during a job or the idle reset clears it), so a game that sent Init while the printer was busy (which sets 0x08) and then streams data right after the job gets `FF FF`: the real printer does this in the Asteroids capture, twice (section 15). In the emulator the data is abandoned when it comes within about 120 ms of the previous packet, and accepted after a longer gap (the idle reset has cleared 0x08 by then).
+- **Init in the first ~10 ms after Print** (before busy is set) is carried out at once (status 0x00) and the print still runs; an Init whose header arrives before busy is set and whose end arrives after is neither run nor refused but deferred to the end of the job (`InitDeferred`, B6F4; emulator: an Init 10 ms after the Print packet); from about 15–20 ms on it is refused and sets 0x08 (emulator; on a real printer, hardware tester test 18: an Init 5.8 ms after the end of the Print packet replied `00` and the band printed, with the polls showing `02` (busy without 0x04); an Init 40.9 ms after it replied `0A` and the polls showed `0E`).
 - **Oversized data (length ≥ 0x400):** uncompressed → packet error and payload discarded; compressed → payload silently discarded, no error flag.
 
 ---
@@ -173,12 +173,12 @@ The status byte is the internal register 0x7C sent without reversal, so its bits
 | Protocol bit | Internal | Meaning | Set by | Cleared by |
 |---|---|---|---|---|
 | 0x01 | 7C.7 | checksum error | checksum mismatch (seen in the **next** reply) | next packet with a good checksum |
-| 0x02 | 7C.6 | busy / printing | print, feed or feed-button start (868A, 86C0, 86D9, 8D6B) | end of job, break, jam abort |
-| 0x04 | 7C.5 | image data full | empty data packet | init, idle reset, bad checksum on a non-print/break packet, jam abort |
-| 0x08 | 7C.4 | unprocessed data | data committed to memory (A39B); init while printing; jam abort | print accepted, init, status poll while idle, Break, idle reset (none of these while jammed). **Not** the normal end of a job: an Init refused during a print leaves 0x08 set after it (B4F9; the clear at 862B is on the Break path only) |
+| 0x02 | 7C.6 | busy / printing | start-up homing (868A), feed (86C0), feed button (86D9), print with or without a top margin (8D6B, 8D78) | end of job, break, jam abort |
+| 0x04 | 7C.5 | image data full | empty data packet | init, idle reset, bad checksum on a non-print/break packet, jam abort, a data packet after a print (a new image, B54B) |
+| 0x08 | 7C.4 | unprocessed data | data committed to memory (A39B); init while busy (B4F9); jam abort | print accepted (not a feed-only Print), init, status poll while not printing, Break during a job, idle reset (none of these while jammed). **Not** the normal end of a job: an Init refused during a print leaves 0x08 set after it (B4F9; the clear at 862B is on the Break path only) |
 | 0x10 | 7C.3 | packet error | current packet broke a rule (copied from `DA.0` just before the reply) | next non-status packet |
 | 0x20 | 7C.2 | paper jam | mechanism timeout during printing/feeding (8368, 8553) | never: sticky until power-off |
-| 0x40 | 7C.1 | other error | SRAM test failure at boot; head temperature ADC outside 0x35–0xD7 | never: sticky |
+| 0x40 | 7C.1 | other error | head temperature ADC outside 0x35–0xD7; SRAM test failure at boot (but then the start-up homing never runs, so the Game Boy only ever sees `FF FF`, section 9) | never: sticky |
 | 0x80 | 7C.0 | low battery | battery ADC ≤ 0x7E during operation (a low battery at power-on instead leaves the printer locked out, answering 0xFF: section 9) | never: sticky |
 
 Masks applied while building the reply (B62F–B646):
@@ -218,9 +218,9 @@ The serial interrupt only fills the 32-byte ring buffer. The main loop (A2ED–A
   - At the end of a compressed packet, the rest of the current slot is padded with 0x00 up to 640 bytes, so every compressed packet occupies whole slots.
   - The compression flag is sampled per packet.
   - **A compressed packet is expanded after it has been received, and a data packet sent too soon after it damages both.** The receiver only puts the bytes in the 32-byte ring; the main loop expands the runs at its own pace and commits the packet (0x08) when it is done. A data packet that arrives meanwhile is not started as a new decode (`Data_Main` goes straight back to `Data_Loop` while `DecodeFlags.1` is set), and its bytes go into the same ring, which has no overflow check. While a long run is being written out, the new bytes overwrite the control bytes of the compressed packet that were not read yet, so those runs are lost; the new bytes are then decoded in the compressed packet's mode, as RLE, until the 640-byte slot is full, and only then in their own mode; the second band is short of the bytes this used up, and its end shows what the memory held before. On a real printer (hardware tester, tests 8 and 15: 640 bytes of black compressed as five runs `FE FF`, then an uncompressed light grey packet), the band printed black for 3 of the 5 runs (24 tiles: the upper tile row and 4 tiles of the lower one) when the light grey packet followed 7.0 or 12.2 ms after the compressed one, for 4 runs (32 tiles) after 27.4 ms, and whole after 107.5 ms; the rest of the band was white, because the light grey bytes `FF 00` read as RLE mean "repeat `00` 129 times". The emulator reproduces it with a faster decoder (3 runs at 7.0 ms, 4 at 12.2 ms, all 5 from 27.4 ms): its cycle counts are rough. A game should leave about 100 ms after a compressed packet with long runs. The Game Boy Camera sends no compressed packets.
-- **Rollback.** At the start of each data packet the pointers (0xE2, 0x85, 0xE4) are saved (to 0xEA/0xEC/0xEE). They are restored, discarding the packet, if:
+- **Rollback.** At the start of each data packet, and again at every 640-byte slot boundary (`Data_StoreByte`), the pointers (0xE2, 0x85, 0xE4) are saved (to 0xEA/0xEC/0xEE). They are restored, discarding the packet back to the last saved point (so a bad packet that crossed a slot boundary keeps its first slot: code-read, not run), if:
   - the packet had a checksum error or packet error (`7C & 0x88` → `DA.7`);
-  - it arrived while printing;
+  - it arrived while busy;
   - the inter-byte timeout fired.
 - **"Unprocessed data" (0x08)** is set when a packet's data has been fully committed, which happens after its reply.
 - **No overflow check on the ring buffer.** The decoder must keep up with the link, which it does at Game Boy speeds, except while it writes out the long runs of a compressed packet (above).
@@ -339,7 +339,7 @@ A bad second byte takes the same path (B3B3: `jrs T` after a `jr` is always take
 
 **Inter-byte timeout.** Section 3: aborts the packet, rolls back data, clears the reply queue.
 
-**Idle reset.** When the 0x041C counter wraps (13 ticks of silence while not busy), the main loop (82E8) clears:
+**Idle reset.** When the 0x041C counter wraps (13 ticks of silence while not busy; the `inc` at 82E8), the main loop (from 82EB) clears:
 
 - break flag, packet error, memory-full flag, "image data full";
 - decoder state;
@@ -356,7 +356,7 @@ This is effectively an Init: `Cmd_Init` (857B) clears exactly the same state. So
 
 Every received byte reloads the timer, so a Game Boy that keeps polling with status packets (0x0F) keeps a loaded job alive indefinitely.
 
-**"Not printing" and the two idle states.** The receiver's test for "not printing" (sync loss B3BF, status poll B4E3, Print B749) is the flag `JobFlags.Printing` (0xE1 bit 1). `Job_StartPrint` sets it (8739) once the temperature check has passed, about 26 ms after the Print command; it is cleared (862F) when the mechanism is back at rest and no copies are left, so it covers the margins and every copy. A feed-only job (0 copies) and the front-button feed set `Feeding` instead, so for these tests they count as "not printing" although the printer is busy. Init is different: it tests the busy bit (`Status.6`, B4F3), so it is refused, with 0x08 set, during any job, feeds included. Seen from the link there are two idle states:
+**"Not printing" and the two idle states.** The receiver's test for "not printing" (sync loss B3BF, status poll B4E3, Print B749) is the flag `JobFlags.Printing` (0xE1 bit 1). `Job_StartPrint` sets it (8739) once the temperature check has passed, about 26 ms after the Print command; it is cleared (862F) at the end of each copy, when the mechanism is back at rest, and set again when the next copy starts about 123 ms later (`StartDelay`). So it covers the margins of a copy but not the short gap between two copies, during which busy stays set. A feed-only job (0 copies) and the front-button feed set `Feeding` instead, so for these tests they count as "not printing" although the printer is busy. Init is different: it tests the busy bit (`Status.6`, B4F3), so it is refused, with 0x08 set, during any job, feeds included. Seen from the link there are two idle states:
 
 | | Cold boot idle | Print-finished idle |
 |---|---|---|
@@ -380,18 +380,18 @@ Init (or a pause of more than about 130 ms) is needed only when a new job follow
 | a finished print (status polls in between) | the job prints, a new image | none needed |
 | data sent, no Print | the new data is appended: the old image prints first (2 + 2 bands of data → 4 bands printed), and memory can fill (9 bands) | Init or a pause |
 | data and the empty data packet, no Print | the next data packet is refused: reply 0x18 (packet error, the end-of-data was already received) | Init or a pause |
-| a Break | data packets are refused (0x14) until the next Init | Init or a pause |
-| a print that ended with "unprocessed data" set (only after a paper jam) | the data packet is dropped with 0xFF replies (B548) | none: a jam lasts until power-off |
+| a Break during a Print job | data packets are refused (0x14) until the next Init or the idle reset (a Break while idle or during a feed-only job blocks nothing) | Init or a pause |
+| a print that ended with "unprocessed data" set (after an Init refused during the job, or a paper jam) | the data packet is dropped with 0xFF replies (B548) | a status poll, Init or a pause; nothing after a jam (it lasts until power-off) |
 
 Games send Init anyway, to start from a known state and to detect the printer. Any packet detects it, since every reply starts with `0x81`; a status packet (0x0F) is the usual choice. An emulator must still accept Init.
 
-**Idle and serial watchdog.** The printer enters IDLE mode (1 s tick) 133 ms after the last byte when nothing is pending, and the front button or a serial byte wakes it (emulator). If no packet is in progress and the serial port has been quiet for about 123 ms, the firmware re-arms SIO2 in 1-byte mode (`Main_Tick`, `JobFlags.SioRearm`). The firmware has no timed power-off: nothing changes in 4 minutes of idle in the emulator.
+**Idle and serial watchdog.** The printer enters IDLE mode (1 s tick) 133 ms after the last byte when nothing is pending, and the front button or a serial byte wakes it (emulator). The firmware also re-arms SIO2 in 1-byte mode (`Main_Tick`, `JobFlags.SioRearm`) when no packet has been in progress at two checkpoints of a free 12-tick cycle in a row: about 123–246 ms with no packet in progress (the cycle is not restarted by received bytes). The firmware has no timed power-off: nothing changes in 4 minutes of idle in the emulator.
 
 **Supply cut (P5.3).** P5.3 is cleared, and never set again, when low battery is detected, and in the idle state after 27 encoder pulses with no job (paper pulled by hand). On the schematic it drives the latch of the head supply, which also lights LED1, so this probably cuts the head supply until the printer is switched off (inferred: the emulator does not model the supply).
 
-**Paper jam.** During printing or feeding, a timer (0xF3/0xF4) counts down while waiting for the mechanism; on expiry the motor stops, the jam abort described in section 6 happens, and the state machine returns to 0.
+**Paper jam.** During printing or feeding, a timer (0xF3/0xF4, counting up until it wraps) runs while waiting for the mechanism; on expiry the motor stops, the jam abort described in section 6 happens, and the state machine returns to 0.
 
-**Head temperature / battery.** Checked at boot (battery), before each job (both) and periodically (A409). Out-of-range temperature → 0x40 (sticky). Low battery during operation → 0x80 (sticky) and the print is aborted: the emulator shows 0x06 → 0x86 → 0x84. **At power-on**, a low battery or an out-of-range head temperature stops the start-up homing from running, so the power-on lockout is never lifted: the printer then answers **0xFF** to every packet and never reports 0x80 or 0x40 (a paper-jam flag is the only error that bypasses the lockout, B396).
+**Head temperature / battery.** Checked at boot (battery), before each job (both) and periodically (A409). Out-of-range temperature → 0x40 (sticky). Low battery during operation → 0x80 (sticky) and the print is aborted: the emulator shows 0x06 → 0x86 → 0x84. **At power-on**, a low battery, an out-of-range head temperature or a failed SRAM test stops the start-up homing from running, so the power-on lockout is never lifted: the printer then answers **0xFF** to every packet and never reports 0x80 or 0x40 (a paper-jam flag is the only error that bypasses the lockout, B396).
 
 ---
 
@@ -412,9 +412,9 @@ The 1,280-byte block at 0xA57E–0xAA7D is **not** an image; it is repeating loo
 Essential:
 
 1. Answer 0x00 to every byte except the two reply slots: `0x81`, then status.
-2. Sync on `88 33`. On a bad first or second byte, answer 0xFF until a gap in the traffic; if idle, also reset (Init).
+2. Sync on `88 33`. On a bad first or second byte, answer 0xFF until a gap in the traffic; if not printing, also reset (Init).
 3. Accumulate the checksum (modulo 0x10000) over command, compression, both length bytes and payload; read the length and the checksum low byte first.
-4. Data: accept only between Init (or a finished print) and the empty data packet; keep at most 9 × 640 bytes.
+4. Data: accept until the empty data packet (no Init is needed first: after power-on, the idle reset or a finished print the printer takes data at once, section 9); keep at most 9 × 640 bytes.
 5. RLE-decode compressed packets; pad each compressed packet to a whole 640-byte slot; don't pad uncompressed packets.
 6. Print: require the empty data packet and 4 argument bytes. Apply the palette (0x00 = 0xE4), margins (high nibble before, low nibble after) and the copy count (0 = feed only).
 7. Status bits and their lifecycle from section 6, including 0x08 after data, 0x04 after the empty packet, 0x06 while "printing", 0x04 after.
@@ -426,8 +426,8 @@ For hardware-level accuracy:
 
 - Report the checksum-error bit one packet late.
 - Mask 0x04 in the reply to the empty data packet.
-- Treat Break (0x08) as abort, and block data until the next Init.
-- Idle reset after a period of silence (13 main-loop ticks; the real-time value still needs measuring).
+- Treat Break (0x08) as abort; a Break during a Print job blocks data until the next Init or the idle reset.
+- Idle reset after a period of silence (13 main-loop ticks: 124–125 ms on the owner's printer, hardware tester test 16).
 - Reject Init while busy, setting 0x08.
 
 Rendering: decode the stored bytes as 2bpp tiles, 20 tiles per row, 640 bytes per 16-pixel band, in the order received. Use exposure only to vary darkness, if wanted (offsets −16…+1 from table 0xCFF6).
@@ -446,19 +446,21 @@ Rendering: decode the stored bytes as 2bpp tiles, 20 tiles per row, 640 bytes pe
 - self-test image and trigger;
 - confirmed on a real printer by the owner: only multiples of 640 bytes print correctly; other lengths print leftovers from memory (section 7);
 - reproduced in the emulator: jobs without Init (section 9), the status sequence (section 6), the one-packet checksum lag, Init-on-garbage while idle, 0xFF sync-loss mode, Init while busy setting 0x08, Break, the 9-packet limit, the idle reset and inter-byte timeouts, copies, the power-on lockout and the self-test;
+- confirmed on the owner's printer with the hardware tester (`hardware_tests/`, 2026-12-06): the one-packet checksum lag and the rollback of a bad data packet (tests 1–3); the status poll clearing 0x08 before its reply (4); Print without the empty data packet (5); data lengths 0x3FF / 0x400 (6); the 9-band limit (7); RLE and the overrun of a compressed packet by the next one (8, 15); sixteen `00` bytes after and during a job (9, 10); Break (11, 22, 25); unknown commands (12); the 5.12 ms byte timeout (13); the reply deadline at double speed (14); the idle reset at 124–125 ms (16); Init right after Print (18); palette and exposure (19, 20); the packet errors (21); a new image without Init, copies, feed only, Print while printing (23, 24);
 - confirmed on real printers by the owner's logic-analyser captures (section 16): every reply byte of 19 real sessions replayed at real time, the idle reset (0x04 kept after 112 ms of silence, cleared after 136 ms), busy 26 ms after Print (not busy at 20.6 ms, busy at 28.6 ms), the length of a job in cam revolutions (bands + margin units), the one-packet checksum lag and the 0x04 cleared by a bad checksum (seen after a reception error), the `FF FF` to data after a job with "unprocessed data" set.
 
 **I** (to check on real hardware):
 
+- the power-on time: the code gives about 2.7 s of start-up homing (section 9), but in each of the tester's five captures the first `81` came 1.30–1.36 s after a lone non-`FF` byte (`EF`) that may mark the printer being switched on, which would put the start-up near 1.35 s (not measured: the power line could not be probed);
+
 - the low-battery reporting delay (`D9.1`);
 - the effect of P5.3 (cutting the head supply), from the schematic;
-- the cam-sensor duty cycle in the emulator (a guess, `emulator/README.md`). The encoder rate is measured (4 ms per pixel column, Furrtek's scope measurements);
 - the cam revolution in encoder pulses: 280 in the emulator. The real revolution takes 1.087–1.144 s depending on the session (section 16); the firmware's 288-pulse band and the real 9-band jobs bound it to 276–309 pulses, and with Furrtek's 4.00 ms per pulse to 276–286;
-- the length of the reply path and of the strobe interrupt in microseconds (section 16, Hamster Club): the code path and the interrupt mask are traced and the deadline is measured on a real printer (C); the emulator's microseconds are rough (I).
+- the length of the reply path and of the strobe interrupt in microseconds (section 16, Hamster Club): the code path and the interrupt mask are traced and the deadline is measured on a real printer; the emulator's microseconds are rough.
 
 **?** (not resolved):
 
-- How long the cam sensor stays active in each revolution (the emulator: 8 pulses).
+- How long the cam sensor stays active in each revolution (the emulator's 8 pulses are a guess, `emulator/README.md`; the encoder rate itself is measured: 4 ms per pixel column, Furrtek's scope measurements, C).
 
 The signals themselves are confirmed by the schematic: INT3 = encoder from CN1 pin 3, INT4 = cam sensor on CN1 pin 5, P5.2 = motor drive.
 
@@ -475,6 +477,8 @@ The signals themselves are confirmed by the schematic: INT3 = encoder from CN1 p
 - `printer_test_image.png`: the self-test band rendered 4×.
 - `emulator/`: the firmware emulator and the protocol checks of section 14.
 - `sniffs/`: the replay of real Game Boy ↔ printer captures through the emulator, and the protocol variants of the games (section 15).
+- `real_datalogs/`: the owner's logic-analyser captures of real games printing, decoded and replayed at real time (section 16).
+- `hardware_tests/`: the Arduino tester that drives a real printer, its expected replies from the emulator, the captures, results and paper photos (sections 16 and 17).
 
 Key routines for anyone continuing: `Int_SIO2_Receiver` (B373) · `Rx_WaitByte` (B9B4) · `Int_TC4_ByteTimeout` (B99E) · `Main_Loop` (80D5) · `Main_Commands` (8564) · `Cmd_Print` (85AB) · `Data_Main` (A2ED) · `Rle_NextByte` (A4C0) · `Sram_Read` / `Sram_Write` (A48F / A4A4) · `Sub_CheckTempBattery` (A409) · `Int_INT3_Encoder` and `Mech_Dispatch` (AAED, AB62) · `Line_FirstColumn` and the `Line_Column*` chain (8808, BA51-BBED) · `Boot_SramTest` (DD85) · `SelfTest_Load` (DDAD).
 
@@ -501,7 +505,7 @@ Key routines for anyone continuing: `Int_SIO2_Receiver` (B373) · `Rx_WaitByte` 
 | Data without Print, then a job at once | 2,560 bytes printed (old data first) |
 | End-of-data without Print, then data at once | 18 (packet error) |
 | Longest gap inside a packet that is still accepted | 3.92 ms + 1.2 ms byte time = 5.12 ms |
-| Silence after the empty data packet that wipes the job | 125 ms |
+| Silence after the empty data packet that wipes the job | 125 ms (in this run; 123–133 ms depending on the tick phase, section 3) |
 | Init while printing: status, Init reply, status | 06 0E 0E (Init ignored, 0x08 set) |
 | Break while printing: Break reply, status 50 ms later, data (still busy), then once idle: data, Init, data | 02 06 04 14 04 00. Break takes effect at the next paper-feed phase: 94 ms when sent during a margin feed, up to about 700 ms in the middle of a band, which is finished first |
 | 10 data packets | 00 then 08 × 9; 0x1680 bytes stored |
@@ -559,9 +563,9 @@ The logic-analyser captures of section 16 time every job directly and settle thi
 The owner recorded the link cable of 19 print sessions, 18 games plus the Game Boy Camera, with a logic analyser at 24 MHz (`real_datalogs/`, 2026-12-04/05): every bit of both directions is timed. Decoded 19 sessions: 565,425 bytes, 14,947 packets, every checksum good, no byte outside a packet. The method is in `real_datalogs/README.md` and every figure below comes from `real_datalogs/decoded/report.md`.
 
 **Replay at real time.** Each session was replayed through the firmware in the emulator with every Game Boy byte at its real time, and every byte the printer sent was compared, not only the replies: 564,397 of 565,425 bytes identical (99.82 %). The 343 packets with a difference all fall into the classes below; none shows a rule of the firmware that the real printer does not follow.
-- **The printer's serial port while it prints at double speed** (199 packets; then 1 reception error and the 115 packets after it). At 16,384 Hz and only while printing, the reply byte `0x81` sometimes comes out as `01`, `40` or `C0` (the following status shifted by one bit, `83`), and a few stray bytes appear where the firmware sends 0x00. Once the printer also received a status packet corrupted. It then applied two rules of this document on real hardware: the checksum-error bit 0x01 in the next reply (one packet late, section 4), then 0x04 gone for the rest of the job (a bad checksum on a non-print packet clears it, section 4). The bytes the Game Boy sent were correct (good checksums on the analyser), so the error is inside the printer. Counted over all sessions: 154 broken `0x81` and 56 stray bytes in 3,997 packets at double speed while printing; none and 1 in 6,499 packets at normal speed while printing; 5 stray bytes in 4,447 packets while idle. **Why, with Hamster Club as the worst case.** Every error is the printer's reply armed after the Game Boy has started clocking it (C, analyser): `01 06` is `81 06` with only its first bit lost, `40 83` and `C0 83` are both reply bytes one bit late, and every stray byte is the Game Boy byte before it shifted right by one bit (the receive buffer not yet cleared when the next byte started). The broken replies read `01 06` (126), `40 83` (18), `C0 83` (7), `01 02` (2), `01 03` (1). The firmware (C, code): after the checksum's high byte the SIO2 handler bit-reverses it, compares the checksum and builds the status, and only then stops the serial port, loads `0x81` and the status into its 2-byte buffer and restarts it (`Rx_Reply`, SIO2CR1 = 0x67, then 0xA7): about 70 µs in the emulator, whose cycle counts are rough (I). While that handler runs, only the strobe timer TC1 may interrupt it (`Int_SIO2_Receiver` sets EIR to 0x0011), so that the head strobes keep their timing; in the emulator a strobe lands in that stretch in 10–25 % of the polls made while printing and delays the restart by about 16 µs, two strobes by about 30 µs (I). The Game Boy reads the first bit of `0x81` on the first rising clock edge of the reply byte, and the time from the last rising edge of the checksum byte to that edge decides (C, analyser: the games of this section and the Arduino tester of `hardware_tests/`, which polls a real printer at 0 to 90 µs of extra silence; `hardware_tests/results/Printer_tester_1.md`):
+- **The printer's serial port while it prints at double speed** (199 packets; then 1 reception error and the 115 packets after it). At 16,384 Hz and only while printing, the reply byte `0x81` sometimes comes out as `01`, `40` or `C0` (the following status shifted by one bit, `83`), and a few stray bytes appear where the firmware sends 0x00. Once the printer also received a status packet corrupted. It then applied two rules of this document on real hardware: the checksum-error bit 0x01 in the next reply (one packet late, section 4), then 0x04 gone for the rest of the job (a bad checksum on a non-print packet clears it, section 4). The bytes the Game Boy sent were correct (good checksums on the analyser), so the error is inside the printer. Counted over all sessions: 154 broken `0x81` and 56 stray bytes in 3,997 packets at double speed while printing; none and 1 in 6,499 packets at normal speed while printing; 5 stray bytes in 4,447 packets while idle. **Why, with Hamster Club as the worst case.** Every error is the printer's reply armed after the Game Boy has started clocking it (C, analyser): `01 06` is `81 06` with only its first bit lost, `40 83` and `C0 83` are both reply bytes one bit late, and every stray byte is the Game Boy byte before it shifted right by one bit (the receive buffer not yet cleared when the next byte started). The broken replies read `01 06` (126), `40 83` (18), `C0 83` (7), `01 02` (2), `01 03` (1). The firmware (C, code): after the checksum's high byte the SIO2 handler bit-reverses it, compares the checksum and builds the status, and only then stops the serial port, loads `0x81` and the status into its 2-byte buffer and restarts it (`Rx_Reply`, SIO2CR1 = 0x67, then 0xA7): about 70 µs in the emulator, whose cycle counts are rough (I). While that handler runs, only the strobe timer TC1 may interrupt it (`Int_SIO2_Receiver` sets EIR to 0x0011), so that the head strobes keep their timing; in the emulator a strobe lands in that stretch in 10–25 % of the polls made while printing and delays the restart by about 16 µs, two strobes by about 30 µs (I). The Game Boy reads the first bit of `0x81` on the first rising clock edge of the reply byte, and the time from the last rising edge of the checksum byte to that edge decides (C, analyser: the games of this section and the Arduino tester of `hardware_tests/`, which polls a real printer at 0 to 90 µs of extra silence, with bits of 80.7 µs (about 12.4 kHz, between the two Game Boy rates); `hardware_tests/results/Printer_tester_1.md`):
 
-| Who reads the reply (double speed, while printing) | First sampling edge of the reply | Polls | Broken `0x81` |
+| Who reads the reply (while printing; the games at double speed, the tester at 12.4 kHz) | First sampling edge of the reply | Polls | Broken `0x81` |
 |---|---|---|---|
 | Arduino tester, no extra silence | 85.3 µs | 539 | 101 |
 | Hamster Club | 91.6 µs | 1,278 | 146 |
@@ -571,7 +575,7 @@ The owner recorded the link cable of 19 print sessions, 18 games plus the Game B
 | Arduino tester, 45 to 90 µs more | 129.3 µs and later | 588 | 0 |
 | Love Hina Pocket | 366.3 µs | 429 | 0 |
 
-While idle no reply broke, even at 85.3 µs (255 tester polls; and no broken `0x81` in the 785 game packets at double speed while idle). So on the real printer the reply is ready before an edge 85 µs after the checksum byte when nothing interrupts the handler, and the strobe interrupt pushes it past edges up to about 120 µs, more often the earlier the edge. Hamster Club reads at 91.6 µs, inside that window; the other games at 122.1 µs, at its very end; Love Hina long after it. This is a timing margin of the printer that the fastest pollers use up, not a fault of either device: a game that reads the reply less than about 130 µs after the checksum byte at double speed will see it while the printer prints. The same lateness hits the receiving side: a stray byte is the handler reading the previous byte late, and once in a while late enough to read it corrupted. Hamster Club's one reception error is such a packet: a stray `07` (its command byte, read late), a bad checksum reported in the next reply (`01 03`, 0x04 gone). The tester shows it once too (test 14: a stray `07` on the checksum's low byte, then 0x04 gone). After a broken reply the printer goes on normally with the next packet (C, analyser). An emulator does not need to reproduce this.
+While idle no reply broke, even at 85.3 µs (255 tester polls in that run, and none in the tester's four later runs; and no broken `0x81` in the 785 game packets at double speed while idle). So on the real printer the reply is ready before an edge 85 µs after the checksum byte when nothing interrupts the handler, and the strobe interrupt pushes it past edges up to about 120 µs, more often the earlier the edge. Hamster Club reads at 91.6 µs, inside that window; the other games at 122.1 µs, at its very end; Love Hina long after it. This is a timing margin of the printer that the fastest pollers use up, not a fault of either device: a game that reads the reply less than about 130 µs after the checksum byte will see it while the printer prints (at normal speed the first sampling edge comes at least 122 µs plus a whole bit after it). The same lateness hits the receiving side: a stray byte is the handler reading the previous byte late, and once in a while late enough to read it corrupted. Hamster Club's one reception error is such a packet: a stray `07` (its command byte, read late), a bad checksum reported in the next reply (`01 03`, 0x04 gone). The tester's captures hold three (a `01` reply after a packet with a good checksum on the analyser): in test 14, a stray `19` right after the second sync byte of a poll at 133.520 s (that byte read late; the next packet got `81 01`), and a stray `07` right after the checksum's low byte at 164.633 s (then 0x04 gone); in test 20 (`Printer_tester_3`), a stray `07` right after the command byte at 65.144 s, as in Hamster Club (`81 03`, then 0x04 gone, so that job ended `81 00`). A stray byte does not always mean a corrupted read: most are harmless. After a broken reply the printer goes on normally with the next packet (C, analyser). An emulator does not need to reproduce this.
 - **The end of a job** (23 packets): one side still busy for one packet. Real jobs of the same kind jitter by about ±40 ms (below), and Asteroids sees the end only through 0.4 s data packets (it sends data instead of status polls while the printer is busy).
 - **The idle reset by a few milliseconds** (2 packets): a game that waits a fixed 9.11 s after Print (Nakayoshi Cooking 5), with its job ending close enough to that wait that the reset falls on the other side.
 - **The first packet of a capture** (3): the printer's state before the recording began.
@@ -588,7 +592,7 @@ While idle no reply broke, even at 85.3 µs (255 tester polls; and no broken `0x
 
 ## 17. Pan Docs against the firmware
 
-The community reference for the printer is the [Game Boy Printer page of Pan Docs](https://gbdev.io/pandocs/Gameboy_Printer.html) (gbdev), read here from its source (github.com/gbdev/pandocs, commit `190746a`, 2026-12-03). Every statement of that page was compared with this document. Where the two differ, the firmware is the reference (owner, 2026-12-06): the right column says what the printer really does. Evidence: the code (C), the emulator running this ROM (`emulator/pandocs_check.py`, output in `emulator/pandocs_output.txt`), the real printers in the owner's logic-analyser captures (section 16; counts from `real_datalogs/decoded/report.md`, every reply that starts `0x81`), and a real printer driven by the Arduino tester of `hardware_tests/` (`hardware_tests/results/Printer_tester_1.md`; in tests 1 to 13 every reply matched the emulator's, apart from the broken replies of section 16).
+The community reference for the printer is the [Game Boy Printer page of Pan Docs](https://gbdev.io/pandocs/Gameboy_Printer.html) (gbdev), read here from its source (github.com/gbdev/pandocs, commit `190746a`, 2026-12-03). Every statement of that page was compared with this document. Where the two differ, the firmware is the reference (owner, 2026-12-06): the right column says what the printer really does. Evidence: the code (C), the emulator running this ROM (`emulator/pandocs_check.py`, output in `emulator/pandocs_output.txt`), the real printers in the owner's logic-analyser captures (section 16; counts from `real_datalogs/decoded/report.md`, every reply that starts `0x81`), and a real printer driven by the Arduino tester of `hardware_tests/` (`hardware_tests/results/Printer_tester_1.md` to `Printer_tester_5.md`; every reply matched the emulator's, apart from the broken replies and reception errors of section 16, a job end one poll apart, and a few `FF` replies read as `80`).
 
 ### 17.1 Discrepancies
 
@@ -603,7 +607,7 @@ The community reference for the printer is the [Game Boy Printer page of Pan Doc
 | 7 | Command $F: "a 'nop' command used only to read the Status byte" | Not a no-op. While not printing and not jammed it clears "unprocessed data" (0x08) **before** its own reply is built, and it lifts the mask that hides 0x04 in the replies after the empty data packet (`Rx_CheckCommand`, B4E3; section 6) | code, real printers (rows 8–9; tester test 4) |
 | 8 | Example: after the data, "Ask for status with command $F, the answer should now be $81, $08" | `81 00`: the poll clears 0x08 before replying (row 7). 0x08 shows only in the reply to the next data or empty data packet. Real replies to a status poll right after a data packet: `00` x224 | code, real printers |
 | 9 | Example: the empty data packet and the Print command answer "still $81, $08" | Only when the empty data packet comes right after a data packet. Real replies: empty data after data `08` x108; empty data after a status poll or Init `00` x44; Print after the empty data packet `08` x99, `00` x23; Print after a status poll `04` x30 (the poll lifted the mask on 0x04) | code, real printers |
-| 10 | Commands: 1, 2, 4 and $F | Also 0x08 **Break** (stops a print, then refuses data until the next Init). Any other command is checksummed and answered normally, and does nothing (section 5) On a real printer a Break 1 s after a 9-band Print stopped the job before any band was printed | code, real printer (tester tests 11 and 12) |
+| 10 | Commands: 1, 2, 4 and $F | Also 0x08 **Break** (stops a Print job; a Break during a Print job also refuses data until the next Init or the idle reset, section 5). Any other command is checksummed and answered normally, and does nothing (section 5) On a real printer a Break 1 s after a 9-band Print stopped the job before any band was printed | code, real printer (tester tests 11, 12, 22 and 25) |
 | 11 | Status bit 0: "Set when the calculated checksum doesn't match the received one" | Set at the compare, but the reply of that packet was already built (status copied at B646, compare at B67C, reply written from that copy at B691), so the Game Boy sees 0x01 in the reply to the **next** packet (section 4). The checksum still protects the job: a packet with a bad checksum is not executed (its command is not posted, its data are rolled back; `Rx_PostCommand`, B6C9, section 7); only the report is one packet late, and it stays set until a packet with a good checksum. Confirmed on a real printer with the tester: a status packet with a bad checksum, then two good ones, replied `00`, `01`, `00` (test 1); a data packet with a bad checksum `00`, the next data packet `01` (test 2); a Print with a bad checksum `08`, the next poll `05` (test 3) | code, emulator, real printer (tester tests 1–3) |
 | 12 | Status bit 1, currently printing: "Set as long as the printer's burnin' paper" | Busy covers the whole job, margins and copies included, and the paper feeds that burn nothing (a Print with 0 sheets, the front button). It comes up 26 ms after the Print packet, so the first poll may not show it (section 6; on the real printers: not busy up to 20.6 ms, busy from 28.6 ms) | code, emulator, real printers |
 | 13 | Status bit 2, "Image data full" (no description) | Set by the empty data packet (end of data), **not** when the memory is full: a tenth band is dropped without any flag (row 1). Cleared by Init, the idle reset and a bad checksum on a packet other than Print or Break | code, emulator |

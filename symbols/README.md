@@ -12,7 +12,7 @@
 | `roots.csv` | addr, reason | extra code entry points for the tracer |
 | `comments.txt` | `@ ADDR` then text lines | comment block printed above each routine (what it does, inputs and outputs, when it runs); the build adds a `Called by:` line from the traced call sites |
 
-Tags: **C** = code-traced, or reproduced by running the firmware in `../emulator/`; **I** = inferred; **?** = doubt (name is a placeholder).
+Tags: **C** = code-traced, reproduced by running the firmware in `../emulator/`, or seen on a real printer; **I** = inferred; **?** = doubt (name is a placeholder).
 
 The build stops on a duplicate name, a name that is not on an instruction or block start, a data block that overlaps traced code, a byte round trip that does not give the ROM back, or a reassembly of the listing text (`tools/t870asm.py`) that does not give md5 `aa393ec87ccb4220200255ab5adf8ac9`. Short branch targets inside routines keep automatic names (`Lxxxx`, `Jxxxx` for jump-table targets).
 

@@ -112,15 +112,16 @@ Print with 0 copies or no image data: feeds the after-margin only
 (FeedOnlyAmount, MechRequests.ReqFeed).
 
 @ 85FD
-Break. Sets JobFlags.BreakReq: during a feed or homing, the next encoder
-pulse switches to state 0x18 (stop) at once (Int_INT3_Encoder); while
-printing, the band in progress is finished first (Mech_State10_Column).
-Also sets RxErrFlags.BreakBlock: data packets get a packet error until the
-next Init.
+Break. During a feed-only job or a button feed (JobFlags.Feeding) it sets
+JobFlags.BreakReq: the next encoder pulse switches to state 0x18 (stop).
+During a Print job (JobFlags.Printing, margins included) it also sets
+RxErrFlags.BreakBlock: data packets get a packet error until the next Init
+or the idle reset; the band in progress is finished first
+(Mech_State10_Column). During homing or while idle it does nothing.
 
 @ 8609
-Job control after the commands: end of job (busy cleared, unprocessed
-cleared, deferred Init executed), next copy while Copies is not zero, and
+Job control after the commands: end of job (busy cleared; unprocessed
+cleared only on the Break path; deferred Init executed), next copy while Copies is not zero, and
 the start of a new job (Main_StartJob).
 
 @ 865C
@@ -211,8 +212,8 @@ slot with 0x00 so that every compressed packet covers whole slots.
 
 @ A382
 Bad data packet (checksum error, packet error, inter-byte timeout, or data
-while printing): restores SlotBase, ImageBytes and SlotOffset from the
-copies saved at the packet start.
+while busy): restores SlotBase, ImageBytes and SlotOffset from the
+copies saved at the packet start or at the last slot boundary.
 
 @ A39B
 Data packet stored: sets unprocessed (status 0x08) and updates ImageBytes.
@@ -378,9 +379,9 @@ command clears the packet error. Init while busy is ignored (and sets
 unprocessed); data goes to Rx_Data; the rest to Rx_OtherCommand.
 
 @ B50B
-Data packet checks: refused while printing; length 0 = end of data
+Data packet checks: refused while busy; length 0 = end of data
 (image-full, only once and only uncompressed); length >= 0x400 refused;
-data after the end-of-data packet, after a Break, or with a compression
+data after the end-of-data packet, during a Break block, or with a compression
 flag above 1 -> packet error.
 
 @ B588
@@ -416,7 +417,7 @@ Data length 0x400 or more: uncompressed -> packet error; compressed ->
 dropped silently.
 
 @ B8BC
-Data packet while printing: the payload is skipped (Rx_IgnorePayload).
+Data packet while busy: the payload is skipped (Rx_IgnorePayload).
 
 @ B8BE
 Ignored packet: the payload is summed (or skipped while busy) and the reply

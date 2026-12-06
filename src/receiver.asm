@@ -278,9 +278,9 @@ LB505:
 
 ;==============================================================================
 ; Rx_Data  [C]
-;   Data packet checks: refused while printing; length 0 = end of data
+;   Data packet checks: refused while busy; length 0 = end of data
 ;   (image-full, only once and only uncompressed); length >= 0x400 refused;
-;   data after the end-of-data packet, after a Break, or with a compression
+;   data after the end-of-data packet, during a Break block, or with a compression
 ;   flag above 1 -> packet error.
 ;==============================================================================
 Rx_Data:
@@ -829,7 +829,7 @@ Rx_DataTooLong:
 
 ;==============================================================================
 ; Rx_DataWhileBusy  [C]
-;   Data packet while printing: the payload is skipped (Rx_IgnorePayload).
+;   Data packet while busy: the payload is skipped (Rx_IgnorePayload).
 ;==============================================================================
 Rx_DataWhileBusy:
         set (RxFlags).7   ; RxActive

@@ -1,7 +1,7 @@
 /*
   Game Boy Printer hypothesis tester (Arduino as the Game Boy), fully autonomous.
   Derived from Raphaël Boichot's "Game Boy Printer standalone tester" (The-Arduino-SD-Game-Boy-Printer,
-  Research/Game_Boy_Printer_standalone_tester, 2025): same wiring, same double-speed bit timing.
+  Research/Game_Boy_Printer_standalone_tester, 2025): same wiring, same bit loop (80.7 us bits on the analyser).
 
   No computer needed on the Arduino: power it from a USB charger, a power bank or a battery, and keep the
   computer's USB port for the logic analyser. At power-on it runs every test once, in order:
@@ -15,7 +15,7 @@
   as the test number (test 0: no pulse). Tests are also 2 s apart, so the capture can be cut without it.
   LED (pin 13) at the end: steady = every compared reply as expected, fast blinking = at least one differs.
   Serial (115200 baud) still prints the log if a computer happens to be connected; it is not needed.
-  Paper: tests 2, 3, 7, 8, 9, 10, 11 print one small job each; test 14 prints three 9-band jobs.
+  Paper: most tests print one to four short jobs (hardware_tests/README.md); test 14 prints three 9-band jobs.
 */
 
 const byte CLOCK_PIN = 2;
@@ -27,7 +27,7 @@ const byte MARK_PIN = 5;  // optional analyser channel: test markers
 // The tests run at power-on, in this order. Test 0 waits until the printer answers; keep it first.
 // Full run below; for a single test, e.g. { 0, 25 }
 const byte RUN_TESTS[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25 };
-const byte HALF_US = 30; // half a bit: about 61 us per bit with the pin overhead, the Game Boy's double speed
+const byte HALF_US = 30; // half a bit: 80.7 us per bit with the pin overhead (about 12.4 kHz, measured)
 
 // Types first: the Arduino IDE puts its function prototypes before the first function,
 // so every type a function uses must be declared above it.
@@ -273,7 +273,7 @@ void test(int k) {
       pollUntilIdle(50);
       Serial.println(F("  Expected: FF FF at every poll until the job ends, then 81 04."));
       break;
-    case 11:  // Break during a print, then data refused until Init
+    case 11:  // Break during a print; data after 3 s of silence (the idle reset has lifted the Break block)
       prep();
       for (byte i = 0; i < 9; i++) packet(0x04, 0, LIGHT);
       packet(0x04, 0, NONE);
@@ -412,7 +412,7 @@ void test(int k) {
       prep();
       break;
     }
-    case 22:  // Break while idle, and data after a Break without Init
+    case 22:  // Break while idle, then data; Break during a Print job's first feed, then data after 3 s
       prep();
       P(0x08, 0, NONE, "BREAK while idle", 0x8100); P(0x04, 0, LIGHT, "DATA", 0x8100); INQ("INQ", 0x8100);
       P(0x01, 0, NONE, "INIT", 0x8100); P(0x04, 0, LIGHT, "DATA", 0x8100); INQ("INQ", 0x8100);

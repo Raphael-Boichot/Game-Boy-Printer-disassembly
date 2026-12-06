@@ -787,11 +787,12 @@ L85FB:
 
 ;==============================================================================
 ; Cmd_Break  [C]
-;   Break. Sets JobFlags.BreakReq: during a feed or homing, the next encoder
-;   pulse switches to state 0x18 (stop) at once (Int_INT3_Encoder); while
-;   printing, the band in progress is finished first (Mech_State10_Column).
-;   Also sets RxErrFlags.BreakBlock: data packets get a packet error until the
-;   next Init.
+;   Break. During a feed-only job or a button feed (JobFlags.Feeding) it sets
+;   JobFlags.BreakReq: the next encoder pulse switches to state 0x18 (stop).
+;   During a Print job (JobFlags.Printing, margins included) it also sets
+;   RxErrFlags.BreakBlock: data packets get a packet error until the next Init
+;   or the idle reset; the band in progress is finished first
+;   (Mech_State10_Column). During homing or while idle it does nothing.
 ;==============================================================================
 Cmd_Break:
         test (JobFlags).2   ; Feeding
@@ -806,8 +807,8 @@ L8607:
 
 ;==============================================================================
 ; Main_JobControl  [I]
-;   Job control after the commands: end of job (busy cleared, unprocessed
-;   cleared, deferred Init executed), next copy while Copies is not zero, and
+;   Job control after the commands: end of job (busy cleared; unprocessed
+;   cleared only on the Break path; deferred Init executed), next copy while Copies is not zero, and
 ;   the start of a new job (Main_StartJob).
 ;==============================================================================
 Main_JobControl:

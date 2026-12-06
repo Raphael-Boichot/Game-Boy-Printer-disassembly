@@ -3,8 +3,9 @@
 usage: python3 sniffs/cam_period_fit.py OUT.json PERIOD [PERIOD ...]
 
 For each cam period, a fresh emulated printer prints each Camera job of the captures (bands, margins) and the
-busy time is measured. The Camera polls every ~101 ms while printing (camera disassembly, docs 17.10: 90.2 ms of
-silence between two INQUIRY packets plus the packet itself), so the real busy time is about polls x 101 ms.
+busy time is measured. The Camera polls every ~103.6 ms while printing (camera disassembly, docs 17.10: 90.2 ms of
+silence between two INQUIRY packets plus the packet itself; Printer_protocol.md section 15), so the real
+busy time is about polls x 103.6 ms.
 """
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))

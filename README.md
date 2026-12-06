@@ -3,7 +3,7 @@
 Disassembly of the Game Boy Printer, TMP87C840 Toshiba ROM version. 
 A short side quest of the [Game Boy Camera disassembly](https://github.com/Raphael-Boichot/Game-Boy-Camera-disassembly).
 
-**Status: finished (2026-11-02).** All disassembly levels L0–L6 are done (table below): the listing and the source tree rebuild the ROM byte for byte, every routine, table, variable and register is named, and the protocol and head control are documented in [`Printer_protocol.md`](Printer_protocol.md). What still needs a real printer is listed in its section 12.
+**Status: finished (2026-11-02); checked on real printers 2026-12-04/06 (captures of real games, an Arduino tester).** All disassembly levels L0–L6 are done (table below): the listing and the source tree rebuild the ROM byte for byte, every routine, table, variable and register is named, and the protocol and head control are documented in [`Printer_protocol.md`](Printer_protocol.md). What still needs a real printer is listed in its section 12.
 
 ## The board (IF-GBP-02)
 
@@ -54,7 +54,7 @@ The whole ROM drawn as Game Boy 2bpp tiles (16 bytes per tile, 32 tiles = 0x200 
 | [`printer_test_image.png`](printer_test_image.png) | The built-in self-test image (ROM 0xDDEE-0xE06D, 160 x 16 px), drawn 4x |
 | [`rom_layout_map.png`](rom_layout_map.png) | ROM layout map: the 32 KB ROM as Game Boy tiles, tinted by code, jump tables, tables, graphics, vectors and fill |
 
-All of this is AI work, from reading the code, running it in the emulator, the board schematic, real strobe measurements and the owner's real-time captures of 19 print sessions (`Printer_protocol.md` section 16); the remaining points to check on real hardware are in `Printer_protocol.md` section 12. Where the firmware and the community reference (Pan Docs) disagree, `Printer_protocol.md` section 17 lists every point; the firmware is taken as the truth.
+All of this is AI work, from reading the code, running it in the emulator, the board schematic, real strobe measurements, the owner's real-time captures of 19 print sessions (`Printer_protocol.md` section 16) and 25 tests run on the owner's printer with an Arduino (`hardware_tests/`, sections 16 and 17); the remaining points to check on real hardware are in `Printer_protocol.md` section 12. Where the firmware and the community reference (Pan Docs) disagree, `Printer_protocol.md` section 17 lists every point; the firmware is taken as the truth.
 
 ## Building
 
@@ -75,7 +75,7 @@ Only Python 3 is needed (`make` is optional: `python3 tools/t870asm.py src/main.
 | L3 names | 172 ROM names, 77 RAM variables, 61 flag bits, 37 registers: 299 tagged C, 11 I, 0 ?; 886 short branch targets keep automatic labels |
 | L4 RAM and registers in the source | done: every RAM variable, flag bit and register the code uses is named in the listing; elements inside named buffers are still written as raw addresses (`($B8)` is `RowHeat+1`) |
 | L5 buildable tree | done: `src/` (10 modules, 2 include files, 14 binary tables) builds with `make`, and `make check` gives the ROM md5. All ROM addresses are symbolic; code inserted in three modules still gives a working firmware in the emulator (`emulator/relocation_test.py`) |
-| L6 understanding | protocol verified in the emulator; strobe timing matches a real printer for black and dark grey (within 1 %; light grey is 10 % short); the head energy model (per-dot history, per-element heat, tick curves) and every table decoded; 11 inferred names left (`symbols/README.md`) |
+| L6 understanding | protocol verified in the emulator and on a real printer (`hardware_tests/`); strobe timing matches a real printer for black and dark grey (within 1 %; light grey is 1–10 % short); the head energy model (per-dot history, per-element heat, tick curves) and every table decoded; 11 inferred names left (`symbols/README.md`) |
 
 ## Sources
 

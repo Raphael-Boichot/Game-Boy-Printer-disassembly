@@ -268,7 +268,9 @@ for md in ('README.md', 'Printer_protocol.md', 'src/README.md', 'symbols/README.
     links = [l for l in re.findall(r'\]\(([^)#]+)\)', txt) if not re.match(r'https?:', l)]
     missing = [l for l in links if not os.path.exists(os.path.join(base, l))]
     res('links', not missing, '%s: %d local links%s' % (md, len(links), (', missing %s' % missing) if missing else ''))
-    files = set(re.findall(r'`((?:tools|emulator|symbols|src|hardware|sniffs|real_datalogs)/[\w./-]+\.\w+)`', txt))
+    files = set(re.findall(r'`((?:tools|emulator|symbols|src|hardware_tests|sniffs|real_datalogs)/[\w./-]+\.\w+)`', txt))
+    if md.count('/'):                                   # a sub-README also names its own files without the folder
+        files |= {f for f in re.findall(r'`([\w./-]+\.(?:py|md|txt|csv|ino|sal|json|jpg))`', txt) if '/' not in f or f.split('/')[0] in ('captures', 'results', 'decoded', 'printer_tester')}
     miss2 = [f for f in files if not os.path.exists(os.path.join(ROOT, f)) and not os.path.exists(os.path.join(base, f))]
     res('file-refs', not miss2, '%s: %d file names quoted%s' % (md, len(files), (', missing %s' % miss2) if miss2 else ''))
 
@@ -279,13 +281,18 @@ need('adc-range', proto, r'outside (0x35–0xD7) → "other error"', ('0x35–0x
 # ---------------------------------------------------------------- statements known to be wrong must not come back
 STALE = ['10 per pixel row', '10 bursts per row', 'regenerates the listing exactly', '30-entry', 'V_FFxx',
          'probably paper', 'Print | 0x0C', 'stops printing within', 'not done: the build only reads', 'Tab_PlaneCombine',
-         'reports 0x80 at power-on', "owner's scope", 'waiting for human validation', 'replies 0xFF once', 'was not used and is the reference', 'That is why the code compares against 0x11', 'about 2.5 s after power-on', 'with a 1 s cam revolution', 'The emulator uses 250 pulses', '`cam_period` = 250', 'end of print (none of these while jammed)', 'could not fit into the print at 1 ms per byte', 'Implied poll period', 'a clock edge the sniffer missed', 'sniffer glitches', 'clears image memory and pointers']
-for md in ('README.md', 'Printer_protocol.md', 'src/README.md', 'symbols/README.md', 'emulator/README.md', 'sniffs/README.md'):
+         'reports 0x80 at power-on', "owner's scope", 'waiting for human validation', 'replies 0xFF once', 'was not used and is the reference', 'That is why the code compares against 0x11', 'about 2.5 s after power-on', 'with a 1 s cam revolution', 'The emulator uses 250 pulses', '`cam_period` = 250', 'end of print (none of these while jammed)', 'could not fit into the print at 1 ms per byte', 'Implied poll period', 'a clock edge the sniffer missed', 'sniffer glitches', 'Sniffer glitches', 'clears image memory and pointers', 'data until the next Init)', 'data until the next Init.', '(0x14) until the next Init |', 'only after a paper jam', '61 µs per bit', 'The tester shows it once', 'clear image memory,', 'block data until Init\n', 'packet error until Init\n', 'about 61 us per bit']
+for md in ('README.md', 'Printer_protocol.md', 'src/README.md', 'symbols/README.md', 'emulator/README.md', 'sniffs/README.md', 'real_datalogs/README.md', 'hardware_tests/README.md',
+           'symbols/comments.txt', 'symbols/rom_names.csv', 'symbols/ram_bits.csv', 'hardware_tests/printer_tester/printer_tester.ino', 'sniffs/replay_results.md'):
     hits = [x for x in STALE if x in rd(md)]
     res('stale', not hits, '%s: %s' % (md, hits if hits else 'no known-wrong statement'))
 tools_files = sorted(f for f in os.listdir(HERE) if f.endswith('.py'))
 unlisted = [f for f in tools_files if 'tools/' + f not in readme and f not in ('t870.py',)]
 res('tools-listed', not unlisted, 'README lists %d of %d tool scripts%s' % (len(tools_files) - len(unlisted), len(tools_files), (', missing %s' % unlisted) if unlisted else ''))
+for d in ('emulator', 'sniffs', 'hardware_tests'):                # each folder's scripts are described in its own README
+    rm = rd(d + '/README.md'); scr = sorted(f for f in os.listdir(os.path.join(ROOT, d)) if f.endswith('.py'))
+    miss = [f for f in scr if f not in rm]
+    res('scripts-' + d, not miss, '%s/README.md describes %d of %d scripts%s' % (d, len(scr) - len(miss), len(scr), (', missing %s' % miss) if miss else ''))
 
 # ---------------------------------------------------------------- tools run
 o = run(['tools/check_md5.py', os.path.join(ROOT, 'TMP87C840_Toshiba_printer_ROM.bin'), ROM_MD5])
@@ -294,6 +301,20 @@ o = run(['tools/trace.py', os.path.join(ROOT, 'TMP87C840_Toshiba_printer_ROM.bin
 res('trace.py', o.returncode == 0, 'plain tracer runs (%s)' % (o.stderr.strip().splitlines()[0] if o.stderr else ''))
 
 if SLOW:
+    # hardware tester run 3: the idle-reset sweep (test 16) and the Init after Print (test 18), from the capture itself
+    sys.path.insert(0, HERE)
+    from real_datalogs import decode_bytes, packets as _packets
+    _pk, _ = _packets(decode_bytes(os.path.join(ROOT, 'hardware_tests', 'captures', 'Printer_tester_3.sal'))[0])
+    kept, gone, init_gap = [], [], []
+    for _a, _b, _c in zip(_pk, _pk[1:], _pk[2:]):
+        if _a['cmd'] == 4 and _a['L'] == 0 and _b['cmd'] == 15 and _c['cmd'] == 15 and _b['st'] & 4:
+            (kept if _c['st'] & 4 else gone).append((_c['t'] - _b['t'] - _b['dur']) * 1e3)
+    for _a, _b in zip(_pk, _pk[1:]):
+        if _a['cmd'] == 2 and _b['cmd'] == 1:
+            init_gap.append('%.1f' % ((_b['t'] - _a['t'] - _a['dur']) * 1e3))
+    hwr = rd('hardware_tests/README.md')
+    need('hw-t16', hwr, r'0x04 kept after silences up to ([\d.]+) ms, cleared from ([\d.]+) ms', ('%.1f' % max(kept), '%.1f' % min(gone)))
+    need('hw-t18', proto, r'an Init ([\d.]+) ms after the end of the Print packet replied `00`.*?an Init ([\d.]+) ms after it replied `0A`', tuple(init_gap[:2]))
     for script, ok_text in (('claims.py', '0 differ'), ('strobe_check.py', 'temp ADC 80 light'), ('pandocs_check.py', 'ADC 80 light'), ('relocation_test.py', 'same behaviour')):
         o = run([script], cwd=os.path.join(ROOT, 'emulator'))
         res('emu-' + script, ok_text in o.stdout, o.stdout.strip().splitlines()[-1] if o.stdout else o.stderr[-200:])

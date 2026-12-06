@@ -29,7 +29,7 @@ for f in files:
 print('Replayed %d captures with a real printer, %d packets: %d replies identical to the firmware in the emulator, %d broken 0x81 (`40 83`, printer serial-port errors while printing), %d other differences.\n'
       % (tot['cap'], tot['pk'], tot['same'], tot['glitch'], tot['pk'] - tot['same'] - tot['glitch']))
 print('Also replayed: %d capture with a BitBoy (a printer stand-in) in place of the printer, %d packets, %d replies identical.\n' % (bb['cap'], bb['pk'], bb['same']))
-print('| Capture | Link | Packets | Identical | Sniffer glitches | Other differences |\n|---|---|---|---|---|---|')
+print('| Capture | Link | Packets | Identical | Printer serial errors | Other differences |\n|---|---|---|---|---|---|')
 print('\n'.join(rows))
 print('\n### Prints: busy time in the emulator and the busy replies of the capture\n')
 print('The captures have no timestamps. Only the Game Boy Camera code (also in the Hello Kitty Pocket Camera) has a known poll period, '

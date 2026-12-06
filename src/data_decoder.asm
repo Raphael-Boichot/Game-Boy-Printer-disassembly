@@ -89,8 +89,8 @@ Data_PadSlot:
 ;==============================================================================
 ; Data_Rollback  [C]
 ;   Bad data packet (checksum error, packet error, inter-byte timeout, or data
-;   while printing): restores SlotBase, ImageBytes and SlotOffset from the
-;   copies saved at the packet start.
+;   while busy): restores SlotBase, ImageBytes and SlotOffset from the
+;   copies saved at the packet start or at the last slot boundary.
 ;==============================================================================
 Data_Rollback:
         ld HL,(SavedSlotBase)

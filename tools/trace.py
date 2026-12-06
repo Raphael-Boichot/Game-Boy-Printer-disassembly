@@ -1,7 +1,7 @@
 """Trace the Game Boy Printer ROM (TMP87C840) from its interrupt vectors and write a listing.
 
-usage: python3 trace.py ROM.bin OUT.asm [extra_root_hex ...]
-The first, unnamed listing was made with:  python3 trace.py TMP87C840_Toshiba_printer_ROM.bin OUT.asm ABA1
+usage: python3 tools/trace.py ROM.bin OUT.asm [extra_root_hex ...]
+The first, unnamed listing was made with:  python3 tools/trace.py TMP87C840_Toshiba_printer_ROM.bin OUT.asm ABA1
 The repository listing is now built by tools/build_listing.py from symbols/.
 """
 import struct, sys, os

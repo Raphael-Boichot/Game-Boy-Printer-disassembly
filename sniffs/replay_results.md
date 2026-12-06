@@ -2,7 +2,7 @@ Replayed 21 captures with a real printer, 5222 packets: 5219 replies identical t
 
 Also replayed: 1 capture with a BitBoy (a printer stand-in) in place of the printer, 43 packets, 43 replies identical.
 
-| Capture | Link | Packets | Identical | Sniffer glitches | Other differences |
+| Capture | Link | Packets | Identical | Printer serial errors | Other differences |
 |---|---|---|---|---|---|
 | Alice in Wonderlands | Normal | 28 | 28 |  |  |
 | Asteroids | Double | 113 | 113 |  |  |

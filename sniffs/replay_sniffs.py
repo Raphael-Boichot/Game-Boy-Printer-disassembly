@@ -4,9 +4,10 @@ usage: python3 sniffs/replay_sniffs.py CAPTURE.txt OUT.json [gap_ms] [byte_us]
 
 Every Game Boy byte is clocked into the emulated printer (1 ms per byte, like the Game Boy Camera,
 which takes 0.98 ms per byte); packets are gap_ms apart (default 90 ms, the Camera's INQUIRY period).
-The captures have no timestamps, so the busy bit is taken from them: before each packet the emulator
-runs until its own busy bit equals the busy bit of the real reply (at most 60 s). Every other
-status bit is the firmware's answer. Result: one row per packet (real and emulated reply), the
+The captures have no timestamps, so the time of the busy polls is rebuilt: at each accepted PRINT a
+copy of the emulator runs the job to its end, and the busy packets of the capture are spread over that
+time; at the first real reply that is no longer busy the emulator runs on until its own job ends
+(sniffs/README.md). Every other status bit is the firmware's answer. Result: one row per packet (real and emulated reply), the
 busy-wait time per print, and the packets where the two differ.
 """
 import copy, json, os, sys
@@ -67,7 +68,7 @@ def main(cap, out, gap_ms=90, byte_us=1000):
             k0 = n_busy = 0; busy_len = []
             for lab2, b2 in pk[i + 1:]:
                 r2 = b2[-2:]
-                if r2 in GLITCH:                       # a sniffer glitch inside the busy phase counts as busy
+                if r2 in GLITCH:                       # a printer serial-output error (40 83) inside the busy phase counts as busy
                     if n_busy:
                         n_busy += 1; busy_len.append(len(b2))
                     continue

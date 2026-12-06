@@ -14,10 +14,10 @@ addr,name,tag,note
 8508,Main_LowBattery,C,"after low battery: once reported (and LowBatTimer expired) or held while idle, clear P5.3"
 8529,Main_CamWatchdog,C,jam if the cam sensor does not change within 13 steps (high) / 51 steps (low) of 8 encoder pulses
 8564,Main_Commands,C,run the commands posted by the receiver (CmdRequests)
-857B,Cmd_Init,C,"clear image memory, decoder, image-full, unprocessed (unless jammed), break block"
+857B,Cmd_Init,C,"clear the image-memory pointers (not the memory), decoder, image-full, unprocessed (unless jammed), break block"
 85AB,Cmd_Print,C,"take the 4 print arguments: copies, margins, palette, exposure"
 85F3,Cmd_Print_FeedOnly,C,0 copies or no image data: feed the after-margin only
-85FD,Cmd_Break,C,stop at the next feed phase; block data until Init
+85FD,Cmd_Break,C,stop the job; during a Print job also block data until Init or the idle reset
 8609,Main_JobControl,I,"job end, copies, busy flag"
 865C,Main_StartJob,C,start a mechanism job if no error
 8672,Job_StartHoming,C,state 0x11 (power-on homing)
@@ -84,7 +84,7 @@ B373,Int_SIO2_Receiver,C,packet receiver (coroutine resumed at RxResume after ea
 B38A,Rx_PacketStart,C,first byte: must be 0x88 (0x11 bit-reversed)
 B3B4,Rx_AbortFF,C,reply 0xFF and drop the packet
 B3B6,Rx_Exit,C,end of packet
-B3BF,Rx_SyncLost,C,"bad first byte: Init if idle, answer 0xFF until the inter-byte timeout"
+B3BF,Rx_SyncLost,C,"bad first or second byte: Init if not printing, answer 0xFF until the inter-byte timeout"
 B3E2,Rx_Header,C,"command, compression, length; checksum starts"
 B4D4,Rx_CheckCommand,C,
 B50B,Rx_Data,C,data packet checks

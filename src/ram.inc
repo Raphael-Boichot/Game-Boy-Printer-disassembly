@@ -16,7 +16,7 @@ SysFlags         equ $0071   ; [C] 1 byte(s). system flags
 ;   .2 TickRunning    [C] normal 10.24 ms tick (cleared in idle, where the tick is 1 s)
 ;   .3 CamChange      [C] cam sensor change pending
 ;   .4 CamLevel       [C] last cam sensor level
-;   .5 PowerOnLock    [C] set at boot; cleared when homing ends; packets answered 0xFF meanwhile
+;   .5 PowerOnLock    [C] set at boot; cleared when homing ends (or a button feed ends); packets answered 0xFF meanwhile
 ;   .6 SupplyCut      [C] P5.3 has been cleared after low battery
 ;   .7 Idle           [C] idle mode entered
 LineCounter      equ $0072   ; [C] 1 byte(s). mechanism step counter; indexes the heat-compensation curve
@@ -67,7 +67,7 @@ RxErrFlags       equ $00DA   ; [C] 1 byte(s). receiver error and control flags
 ;   .2 ColdHead       [C] every row heat is zero: use the cold tick curves
 ;   .3 DecCompressed  [C] decoder: packet is compressed
 ;   .4 SyncLostBusy   [C] sync lost while busy: treat packets as junk until busy clears
-;   .5 BreakBlock     [C] after Break: data packets give a packet error until Init
+;   .5 BreakBlock     [C] after a Break during a Print job: data packets give a packet error until Init or the idle reset
 ;   .7 DataAbort      [C] roll back the data packet
 CmdRequests      equ $00DB   ; [C] 1 byte(s). commands posted by the receiver to the main loop
 ;   .4 ReqStatus      [C] status command posted

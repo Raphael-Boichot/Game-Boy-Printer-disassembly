@@ -56,7 +56,7 @@ SysFlags         equ $0071   ; [C] 1 byte(s). system flags
 ;   .2 TickRunning    [C] normal 10.24 ms tick (cleared in idle, where the tick is 1 s)
 ;   .3 CamChange      [C] cam sensor change pending
 ;   .4 CamLevel       [C] last cam sensor level
-;   .5 PowerOnLock    [C] set at boot; cleared when homing ends; packets answered 0xFF meanwhile
+;   .5 PowerOnLock    [C] set at boot; cleared when homing ends (or a button feed ends); packets answered 0xFF meanwhile
 ;   .6 SupplyCut      [C] P5.3 has been cleared after low battery
 ;   .7 Idle           [C] idle mode entered
 LineCounter      equ $0072   ; [C] 1 byte(s). mechanism step counter; indexes the heat-compensation curve
@@ -107,7 +107,7 @@ RxErrFlags       equ $00DA   ; [C] 1 byte(s). receiver error and control flags
 ;   .2 ColdHead       [C] every row heat is zero: use the cold tick curves
 ;   .3 DecCompressed  [C] decoder: packet is compressed
 ;   .4 SyncLostBusy   [C] sync lost while busy: treat packets as junk until busy clears
-;   .5 BreakBlock     [C] after Break: data packets give a packet error until Init
+;   .5 BreakBlock     [C] after a Break during a Print job: data packets give a packet error until Init or the idle reset
 ;   .7 DataAbort      [C] roll back the data packet
 CmdRequests      equ $00DB   ; [C] 1 byte(s). commands posted by the receiver to the main loop
 ;   .4 ReqStatus      [C] status command posted
@@ -1077,11 +1077,12 @@ L85FB:
 
 ;==============================================================================
 ; Cmd_Break  [C]
-;   Break. Sets JobFlags.BreakReq: during a feed or homing, the next encoder
-;   pulse switches to state 0x18 (stop) at once (Int_INT3_Encoder); while
-;   printing, the band in progress is finished first (Mech_State10_Column).
-;   Also sets RxErrFlags.BreakBlock: data packets get a packet error until the
-;   next Init.
+;   Break. During a feed-only job or a button feed (JobFlags.Feeding) it sets
+;   JobFlags.BreakReq: the next encoder pulse switches to state 0x18 (stop).
+;   During a Print job (JobFlags.Printing, margins included) it also sets
+;   RxErrFlags.BreakBlock: data packets get a packet error until the next Init
+;   or the idle reset; the band in progress is finished first
+;   (Mech_State10_Column). During homing or while idle it does nothing.
 ;==============================================================================
 Cmd_Break:
   85FD  dae1       test (JobFlags).2   ; Feeding
@@ -1096,8 +1097,8 @@ L8607:
 
 ;==============================================================================
 ; Main_JobControl  [I]
-;   Job control after the commands: end of job (busy cleared, unprocessed
-;   cleared, deferred Init executed), next copy while Copies is not zero, and
+;   Job control after the commands: end of job (busy cleared; unprocessed
+;   cleared only on the Break path; deferred Init executed), next copy while Copies is not zero, and
 ;   the start of a new job (Main_StartJob).
 ;==============================================================================
 Main_JobControl:
@@ -5317,8 +5318,8 @@ Data_PadSlot:
 ;==============================================================================
 ; Data_Rollback  [C]
 ;   Bad data packet (checksum error, packet error, inter-byte timeout, or data
-;   while printing): restores SlotBase, ImageBytes and SlotOffset from the
-;   copies saved at the packet start.
+;   while busy): restores SlotBase, ImageBytes and SlotOffset from the
+;   copies saved at the packet start or at the last slot boundary.
 ;==============================================================================
 Data_Rollback:
   A382  e0ea17     ld HL,(SavedSlotBase)
@@ -7184,9 +7185,9 @@ LB505:
 
 ;==============================================================================
 ; Rx_Data  [C]
-;   Data packet checks: refused while printing; length 0 = end of data
+;   Data packet checks: refused while busy; length 0 = end of data
 ;   (image-full, only once and only uncompressed); length >= 0x400 refused;
-;   data after the end-of-data packet, after a Break, or with a compression
+;   data after the end-of-data packet, during a Break block, or with a compression
 ;   flag above 1 -> packet error.
 ;==============================================================================
 Rx_Data:
@@ -7735,7 +7736,7 @@ Rx_DataTooLong:
 
 ;==============================================================================
 ; Rx_DataWhileBusy  [C]
-;   Data packet while printing: the payload is skipped (Rx_IgnorePayload).
+;   Data packet while busy: the payload is skipped (Rx_IgnorePayload).
 ;==============================================================================
 Rx_DataWhileBusy:
   B8BC  47d9       set (RxFlags).7   ; RxActive
