@@ -140,12 +140,12 @@ res('proto-order', secs == sorted(secs), 'sections of Printer_protocol.md in ord
 
 # ---------------------------------------------------------------- real captures (sniffs/) and the cam revolution
 rr = rd('sniffs/replay_results.md')
-mm = re.search(r'Replayed (\d+) captures with a real printer, (\d+) packets: (\d+) replies identical to the firmware in the emulator, (\d+) sniffer glitches \(`40 83`\), (\d+) other', rr)
+mm = re.search(r'Replayed (\d+) captures with a real printer, (\d+) packets: (\d+) replies identical to the firmware in the emulator, (\d+) broken 0x81 \(`40 83`, printer serial-port errors while printing\), (\d+) other', rr)
 if mm:
     ncap, npk, nsame, ngl, noth = (int(x) for x in mm.groups())
     need('sniff-same', proto, r'The (\d+) captures with a real printer hold ([\d,]+) packets; replayed through the firmware, ([\d,]+) replies are identical', (ncap, fmt(npk), fmt(nsame)))
     need('sniff-glitch', proto, r'The other (\d+) read `40 83`', (ngl,))
-    res('sniff-other', noth == 0, '%d differences other than sniffer glitches' % noth)
+    res('sniff-other', noth == 0, '%d differences other than broken 0x81 replies' % noth)
 else:
     res('sniff-summary', False, 'sniffs/replay_results.md has no summary line')
 mm = re.search(r'(\d+) cases needed (\d+) to (\d+) ms of silence', rr)
@@ -154,14 +154,62 @@ cam = re.search(r'self\.cam_period = (\d+)', rd('emulator/gbprinter_emu.py')).gr
 need('cam-emu-readme', rd('emulator/README.md'), r'`cam_period` \((\d+)\) encoder pulses', (cam,))
 need('cam-proto', proto, r'the emulator now uses \*\*(\d+) pulses \(([\d.]+) s per revolution', (cam, '%.2f' % (int(cam) * 0.004)))
 
+# ---------------------------------------------------------------- real-time captures (real_datalogs/), section 16
+rep = rd('real_datalogs/decoded/report.md')
+def both(name, pat_doc, pat_rep):
+    m1 = re.search(pat_rep, rep)
+    need(name, proto, pat_doc, m1.groups() if m1 else ('no match in report.md',))
+both('rt-decoded', r'Decoded (\d+) sessions: ([\d,]+) bytes, ([\d,]+) packets', r'Decoded (\d+) sessions: ([\d,]+) bytes, ([\d,]+) packets')
+both('rt-same', r'([\d,]+) of ([\d,]+) bytes identical \(([\d.]+) %\)', r'([\d,]+) of ([\d,]+) bytes identical \(([\d.]+) %\)')
+both('rt-packets', r'The (\d+) packets with a difference', r'(\d+) of [\d,]+ packets have a difference')
+both('rt-line', r'\((\d+) packets; then (\d+) reception error and the (\d+) packets after it\)', r'- (\d+) with a broken `0x81`.*?\n- (\d+) where .*?and (\d+) after it')
+both('rt-end', r'\*\*The end of a job\*\* \((\d+) packets\)', r'- (\d+) at the end of a job')
+both('rt-reset', r'\*\*The idle reset by a few milliseconds\*\* \((\d+) packets\)', r'- (\d+) with 0x04 on one side only')
+both('rt-first', r'\*\*The first packet of a capture\*\* \((\d+)\)', r'- (\d+) on the first packet of a capture')
+mm = re.search(r'- (\d+) other', rep)
+res('rt-other', bool(mm) and mm.group(1) == '0', 'differences with no class in report.md: %s' % (mm.group(1) if mm else '?'))
+both('rt-gap', r'over every session, is ([\d.]+) ms', r'inside a packet: ([\d.]+) ms')
+both('rt-idle', r'up to ([\d.]+) ms between two status polls \((\d+) cases\) and was cleared after every silence from ([\d.]+) ms \((\d+) cases\)',
+     r'up to ([\d.]+) ms between two status polls \((\d+) cases\) and was cleared after every silence from ([\d.]+) ms \((\d+) cases\)')
+both('rt-busy', r'up to ([\d.]+) ms after the Print packet are not busy, from ([\d.]+) ms', r'up to ([\d.]+) ms after the PRINT packet are not busy \(\d+\), from ([\d.]+) ms')
+both('rt-jobs', r'(\d+) of the (\d+) jobs have an end bracketed by two status polls at most 150 ms apart', r'(\d+) of the (\d+) jobs have an end bracketed by two polls at most 150 ms apart')
+both('rt-fit', r'fixed delay ([\d.]+) s, revolution ([\d.]+) to ([\d.]+) s depending on the session, residuals (\d+) ms RMS, (\d+) ms at most',
+     r'fixed delay ([\d.]+) s, revolution ([\d.]+) to ([\d.]+) s depending on the session, residuals (\d+) ms RMS, (\d+) ms at most')
+tab = dict(((a_, b_), (c_, d_, e_)) for a_, b_, c_, d_, e_ in re.findall(r'\| (double|normal) \| (idle|printing) \| ([\d,]+) \| (\d+) \| (\d+) \|', rep))
+if len(tab) == 4:
+    exp = (tab[('double', 'printing')][2], tab[('double', 'printing')][1], tab[('double', 'printing')][0], tab[('normal', 'printing')][1],
+           tab[('normal', 'printing')][0], str(int(tab[('double', 'idle')][1]) + int(tab[('normal', 'idle')][1])),
+           fmt(int(tab[('double', 'idle')][0].replace(',', '')) + int(tab[('normal', 'idle')][0].replace(',', ''))))
+    need('rt-serial', proto, r'(\d+) broken `0x81` and (\d+) stray bytes in ([\d,]+) packets at double speed while printing; none and (\d+) in ([\d,]+) packets at normal speed while printing; (\d+) stray bytes in ([\d,]+) packets while idle', exp)
+else:
+    res('rt-serial', False, 'serial-output table not found in report.md')
+fitc = list(csv.DictReader(open(os.path.join(ROOT, 'real_datalogs', 'decoded', 'mech_fit.csv'))))
+revs = [float(r['revolution_s']) for r in fitc]
+need('rt-fit-csv', rep, r'revolution ([\d.]+) to ([\d.]+) s depending', ('%.3f' % min(revs), '%.3f' % max(revs)))
+summ = list(csv.DictReader(open(os.path.join(ROOT, 'real_datalogs', 'decoded', 'summary.csv'))))
+need('rt-summary', rep, r'Decoded (\d+) sessions: ([\d,]+) bytes', (len(summ), fmt(sum(int(r['bytes']) for r in summ))))
+sal = sorted(f for f in os.listdir(os.path.join(ROOT, 'real_datalogs')) if f.endswith('.sal'))
+res('rt-files', len(sal) == len(summ) and all(os.path.exists(os.path.join(ROOT, 'real_datalogs', 'decoded', f[:-4] + '_packets.csv')) for f in sal),
+    '%d .sal captures, %d decoded sessions' % (len(sal), len(summ)))
+if SLOW:                                      # decode the .sal captures again and compare the committed tables
+    import filecmp as _fc
+    tmpd = tempfile.mkdtemp()
+    o = run(['tools/real_datalogs.py', '--out', tmpd])
+    o2 = run(['tools/datalog_jobs.py', tmpd, os.path.join(tmpd, 'jobs.csv')])
+    o3 = run(['tools/datalog_mech_fit.py', os.path.join(tmpd, 'jobs.csv'), os.path.join(tmpd, 'mech_fit.csv')])
+    names = [f for f in os.listdir(os.path.join(ROOT, 'real_datalogs', 'decoded')) if f.endswith('.csv')]
+    bad = [f for f in names if not os.path.exists(os.path.join(tmpd, f)) or not _fc.cmp(os.path.join(ROOT, 'real_datalogs', 'decoded', f), os.path.join(tmpd, f), shallow=False)]
+    res('rt-fresh', o.returncode == o2.returncode == o3.returncode == 0 and not bad, 'decoded tables equal a fresh decode' if not bad else 'differ: %s' % bad[:5])
+    shutil.rmtree(tmpd)
+
 # ---------------------------------------------------------------- links in markdown files
-for md in ('README.md', 'Printer_protocol.md', 'src/README.md', 'symbols/README.md', 'emulator/README.md', 'sniffs/README.md'):
+for md in ('README.md', 'Printer_protocol.md', 'src/README.md', 'symbols/README.md', 'emulator/README.md', 'sniffs/README.md', 'real_datalogs/README.md'):
     txt = rd(md)
     base = os.path.dirname(os.path.join(ROOT, md))
     links = [l for l in re.findall(r'\]\(([^)#]+)\)', txt) if not re.match(r'https?:', l)]
     missing = [l for l in links if not os.path.exists(os.path.join(base, l))]
     res('links', not missing, '%s: %d local links%s' % (md, len(links), (', missing %s' % missing) if missing else ''))
-    files = set(re.findall(r'`((?:tools|emulator|symbols|src|hardware|sniffs)/[\w./-]+\.\w+)`', txt))
+    files = set(re.findall(r'`((?:tools|emulator|symbols|src|hardware|sniffs|real_datalogs)/[\w./-]+\.\w+)`', txt))
     miss2 = [f for f in files if not os.path.exists(os.path.join(ROOT, f)) and not os.path.exists(os.path.join(base, f))]
     res('file-refs', not miss2, '%s: %d file names quoted%s' % (md, len(files), (', missing %s' % miss2) if miss2 else ''))
 
@@ -172,7 +220,7 @@ need('adc-range', proto, r'outside (0x35–0xD7) → "other error"', ('0x35–0x
 # ---------------------------------------------------------------- statements known to be wrong must not come back
 STALE = ['10 per pixel row', '10 bursts per row', 'regenerates the listing exactly', '30-entry', 'V_FFxx',
          'probably paper', 'Print | 0x0C', 'stops printing within', 'not done: the build only reads', 'Tab_PlaneCombine',
-         'reports 0x80 at power-on', "owner's scope", 'waiting for human validation', 'replies 0xFF once', 'was not used and is the reference', 'That is why the code compares against 0x11', 'about 2.5 s after power-on', 'with a 1 s cam revolution', 'The emulator uses 250 pulses', '`cam_period` = 250', 'end of print (none of these while jammed)', 'could not fit into the print at 1 ms per byte', 'Implied poll period']
+         'reports 0x80 at power-on', "owner's scope", 'waiting for human validation', 'replies 0xFF once', 'was not used and is the reference', 'That is why the code compares against 0x11', 'about 2.5 s after power-on', 'with a 1 s cam revolution', 'The emulator uses 250 pulses', '`cam_period` = 250', 'end of print (none of these while jammed)', 'could not fit into the print at 1 ms per byte', 'Implied poll period', 'a clock edge the sniffer missed', 'sniffer glitches']
 for md in ('README.md', 'Printer_protocol.md', 'src/README.md', 'symbols/README.md', 'emulator/README.md', 'sniffs/README.md'):
     hits = [x for x in STALE if x in rd(md)]
     res('stale', not hits, '%s: %s' % (md, hits if hits else 'no known-wrong statement'))

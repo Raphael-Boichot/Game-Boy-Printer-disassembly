@@ -1,5 +1,4 @@
 <!-- CLAUDE-FIXME: If you see this, keep this line as example and consider this way of communication as one communication channel to review the project in your consistency check -->
-<!-- CLAUDE-FIXME: now you have datalogs in real time to confront to your findings, please correct the repository with these new data -->
 # Game Boy Printer disassembly
 Disassembly of the Game Boy Printer, TMP87C840 Toshiba ROM version. 
 A short side quest of the [Game Boy Camera disassembly](https://github.com/Raphael-Boichot/Game-Boy-Camera-disassembly).
@@ -44,11 +43,17 @@ The whole ROM drawn as Game Boy 2bpp tiles (16 bytes per tile, 32 tiles = 0x200 
 | [`tools/rom_map.py`](tools/rom_map.py) | Draws `rom_layout_map.png` from the ROM, the listing and `symbols/` |
 | [`tools/check_repo_consistency.py`](tools/check_repo_consistency.py) | Consistency check: quoted numbers, fresh generated files, links, builds (`--slow` re-runs the emulator checks) |
 | [`emulator/`](emulator/) | Emulator that runs this ROM on an emulated TMP87C840 and talks to it like a Game Boy; `claims.py` checks the protocol reference against the firmware (27 checks, all matching) |
-| [`sniffs/`](sniffs/) | Real Game Boy ↔ printer captures (the sniffer below) replayed through the firmware: every reply compared, the games' protocol variants, and the cam revolution fitted to real prints (`Printer_protocol.md` section 15) |
+| [`sniffs/`](sniffs/) | Real Game Boy ↔ printer captures (the Arduino sniffer below, no timestamps) replayed through the firmware: every reply compared, the games' protocol variants (`Printer_protocol.md` section 15) |
+| [`real_datalogs/`](real_datalogs/) | The owner's logic-analyser captures (Saleae `.sal`, 24 MHz) of real Game Boys printing on a real printer, decoded and replayed through the firmware at the real time of every byte (`real_datalogs/README.md`, `Printer_protocol.md` section 16) |
+| [`tools/sal_read.py`](tools/sal_read.py) | Reads a Saleae Logic 2 `.sal` capture without the Saleae software (from the Game Boy Camera disassembly) |
+| [`tools/real_datalogs.py`](tools/real_datalogs.py) | Decodes the link bytes and packets of the `.sal` captures |
+| [`tools/replay_datalogs.py`](tools/replay_datalogs.py), [`tools/datalog_replay_all.py`](tools/datalog_replay_all.py) | Replay a decoded session through the firmware at real time (one / all sessions) |
+| [`tools/datalog_jobs.py`](tools/datalog_jobs.py), [`tools/datalog_mech_fit.py`](tools/datalog_mech_fit.py), [`tools/datalog_cam_fit.py`](tools/datalog_cam_fit.py) | The print jobs and their real end windows; the fit of their lengths (revolutions, motor speed per session); the emulated job lengths per cam revolution |
+| [`tools/datalog_idle_reset.py`](tools/datalog_idle_reset.py), [`tools/datalog_line_errors.py`](tools/datalog_line_errors.py), [`tools/datalog_diff.py`](tools/datalog_diff.py), [`tools/datalog_report.py`](tools/datalog_report.py) | The idle reset measured on the real printers; the printer's serial-output errors; a replay's differences packet by packet; the report quoted in section 16 |
 | [`printer_test_image.png`](printer_test_image.png) | The built-in self-test image (ROM 0xDDEE-0xE06D, 160 x 16 px), drawn 4x |
 | [`rom_layout_map.png`](rom_layout_map.png) | ROM layout map: the 32 KB ROM as Game Boy tiles, tinted by code, jump tables, tables, graphics, vectors and fill |
 
-All of this is AI work, from reading the code, running it in the emulator, the board schematic and real strobe measurements; the remaining points to check on real hardware are in `Printer_protocol.md` section 12.
+All of this is AI work, from reading the code, running it in the emulator, the board schematic, real strobe measurements and the owner's real-time captures of 19 print sessions (`Printer_protocol.md` section 16); the remaining points to check on real hardware are in `Printer_protocol.md` section 12.
 
 ## Building
 
@@ -80,3 +85,4 @@ Only Python 3 is needed (`make` is optional: `python3 tools/t870asm.py src/main.
 - The owner's photos of the printer board (`hardware/`) and scope measurements of the head strobes (4 ms per pixel column; 1.56 / 1.20 / 0.96 ms at exposure 64) made by [Furrtek](https://furrtek.org/?a=gbprinter&i=2).
 - [Game-Boy-Camera-disassembly](https://github.com/Raphael-Boichot/Game-Boy-Camera-disassembly): the disassembly playbook (levels L0–L6) and the C / I / ? evidence tags followed here.
 - [Game Boy Printer sniffer](https://github.com/mofosyne/GameboyPrinterSniffer): sniff packet communications between real Game Boy and real Game Boy Printer captured with an Arduino Uno.
+- The owner's logic-analyser captures of real print sessions (`real_datalogs/`, Saleae Logic at 24 MHz, 2026-12-04/05), read with `tools/sal_read.py`, the `.sal` reader reverse-engineered in [Game-Boy-Camera-disassembly](https://github.com/Raphael-Boichot/Game-Boy-Camera-disassembly) (`tools/sal_read.py` there).

@@ -1,4 +1,4 @@
-Replayed 21 captures with a real printer, 5222 packets: 5219 replies identical to the firmware in the emulator, 3 sniffer glitches (`40 83`), 0 other differences.
+Replayed 21 captures with a real printer, 5222 packets: 5219 replies identical to the firmware in the emulator, 3 broken 0x81 (`40 83`, printer serial-port errors while printing), 0 other differences.
 
 Also replayed: 1 capture with a BitBoy (a printer stand-in) in place of the printer, 43 packets, 43 replies identical.
 

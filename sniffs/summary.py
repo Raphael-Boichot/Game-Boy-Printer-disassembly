@@ -26,7 +26,7 @@ for f in files:
         if r.get('wait_ms', 0) > 1: waits.append((name, r['i'], r['wait_ms']))
     for p in d['prints']:
         prints.append((name, p))
-print('Replayed %d captures with a real printer, %d packets: %d replies identical to the firmware in the emulator, %d sniffer glitches (`40 83`), %d other differences.\n'
+print('Replayed %d captures with a real printer, %d packets: %d replies identical to the firmware in the emulator, %d broken 0x81 (`40 83`, printer serial-port errors while printing), %d other differences.\n'
       % (tot['cap'], tot['pk'], tot['same'], tot['glitch'], tot['pk'] - tot['same'] - tot['glitch']))
 print('Also replayed: %d capture with a BitBoy (a printer stand-in) in place of the printer, %d packets, %d replies identical.\n' % (bb['cap'], bb['pk'], bb['same']))
 print('| Capture | Link | Packets | Identical | Sniffer glitches | Other differences |\n|---|---|---|---|---|---|')
