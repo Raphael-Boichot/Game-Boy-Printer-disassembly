@@ -256,9 +256,10 @@ if SLOW:                                      # decode the .sal captures again a
     o = run(['tools/real_datalogs.py', '--out', tmpd])
     o2 = run(['tools/datalog_jobs.py', tmpd, os.path.join(tmpd, 'jobs.csv')])
     o3 = run(['tools/datalog_mech_fit.py', os.path.join(tmpd, 'jobs.csv'), os.path.join(tmpd, 'mech_fit.csv')])
+    o4 = run(['tools/datalog_reply_bytes.py', os.path.join(tmpd, 'reply_bytes.csv')])
     names = [f for f in os.listdir(os.path.join(ROOT, 'real_datalogs', 'decoded')) if f.endswith('.csv')]
     bad = [f for f in names if not os.path.exists(os.path.join(tmpd, f)) or not _fc.cmp(os.path.join(ROOT, 'real_datalogs', 'decoded', f), os.path.join(tmpd, f), shallow=False)]
-    res('rt-fresh', o.returncode == o2.returncode == o3.returncode == 0 and not bad, 'decoded tables equal a fresh decode' if not bad else 'differ: %s' % bad[:5])
+    res('rt-fresh', o.returncode == o2.returncode == o3.returncode == o4.returncode == 0 and not bad, 'decoded tables equal a fresh decode' if not bad else 'differ: %s' % bad[:5])
     shutil.rmtree(tmpd)
 
 # ---------------------------------------------------------------- links in markdown files
