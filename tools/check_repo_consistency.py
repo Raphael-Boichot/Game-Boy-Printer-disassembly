@@ -210,6 +210,12 @@ if tp and ti and gm:
     res('hw-idle0', all(x[4] == '0' for x in ti), 'tester, idle: %s broken' % sum(int(x[4]) for x in ti))
 else:
     res('hw-timing', False, 'reply-timing table not found in hardware_tests/results/Printer_tester_1.md')
+# ---------------------------------------------------------------- section 3: the first reply bytes of every capture
+rb = {r['first_reply_byte']: int(r['packets']) for r in csv.DictReader(open(os.path.join(ROOT, 'real_datalogs', 'decoded', 'reply_bytes.csv')))}
+need('reply-81', proto, r'the first reply byte was `81` in ([\d,]+) packets and `FF` in ([\d,]+);', (fmt(rb.get('81', 0)), fmt(rb.get('FF', 0))))
+need('reply-bad', proto, r'`C0` \((\d+)\), `01` \((\d+)\) and `40` \((\d+)\) are a `81` read late', (str(rb.get('C0', 0)), str(rb.get('01', 0)), str(rb.get('40', 0))))
+need('reply-80', proto, r'and `80` \((\d+)\) is a `FF` read the same way', (str(rb.get('80', 0)),))
+res('reply-set', set(rb) <= {'81', 'FF', 'C0', '01', '40', '80'}, 'first reply bytes seen: %s' % ' '.join(sorted(rb)))
 # ---------------------------------------------------------------- section 17, Pan Docs against the firmware
 s17 = proto[proto.index('## 17. Pan Docs'):] if '## 17. Pan Docs' in proto else ''
 for key, label in (('poll after data', 'Real replies to a status poll right after a data packet: '), ('Init', 'Real replies to Init: '),
