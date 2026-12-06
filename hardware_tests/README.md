@@ -23,3 +23,11 @@
 Use: the tester runs on its own, so the computer's USB port stays free for the logic analyser. Wire it as the original tester (pin 2 CLOCK, pin 3 Arduino → printer, pin 4 printer → Arduino, GND) and power the Arduino from a USB charger, a power bank or a battery. Start the analyser (CLOCK, SOUT, SIN; optional fourth channel on pin 5, MARK: high during each test, with as many 1 ms pulses as the test number at its start), power the Arduino, then switch the printer on: test 0 polls until the printer answers, then tests 1 to 13 and 14 run in order, 2 s apart, and the tester stops. At the end the LED is steady if every compared reply matched the emulator, and blinks fast otherwise; the replies themselves are read from the capture. Tests 2, 3, 7, 8, 9, 10 and 11 print a short job each, and test 14 prints three 9-band jobs. A Serial log (115200 baud) is printed too, for when a computer is connected.
 
 The bit timing is set by `HALF_US` (30 µs, about 61 µs per bit with the Arduino's pin overhead); the analyser gives the real timing. A byte's eight bits are sent with interrupts off. The expectations assume a byte every 0.6 ms (`python3 expected.py > expected.txt`, a few minutes).
+
+## Results
+
+`python3 hardware_tests/analyse_tester.py hardware_tests/captures/NAME.sal hardware_tests/results/NAME.md` decodes a capture (the decoder of `real_datalogs/`), cuts it into the tests, lists each test's packets and replies beside the emulator's, and tabulates the reply timing.
+
+| Capture | Result |
+|---|---|
+| `captures/Printer_tester_1.sal` (2026-12-06, the owner's printer, no MARK channel) | `results/Printer_tester_1.md`. Tests 1 to 13: every reply as in the emulator, apart from the broken replies of `Printer_protocol.md` section 16 while printing. Test 14: the reply deadline measured on hardware (section 16). Test 0: the printer was switched on before the capture's first poll, so the start-up time is not measured. Paper of tests 2, 3, 7, 8 and 11: to be reported by the owner. |

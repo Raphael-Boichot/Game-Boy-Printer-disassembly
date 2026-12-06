@@ -186,13 +186,30 @@ else:
 gr = re.findall(r'\| (\w+) \| ([\d.]+) us \| ([\d,]+) \| (\d+) \|', rep)
 if gr:
     h = [x for x in gr if x[0] == 'Hamster_Club'][0]; g61 = [x for x in gr if abs(float(x[1]) - 61) < 1]; lh = [x for x in gr if x[0] == 'Love_hina_pocket'][0]
-    need('rt-hamster', proto, r'\| Hamster Club \| ([\d.]+) µs \| ([\d,]+) \| (\d+) \|', h[1:])
-    need('rt-gap61', proto, r'\| ([\d,]+) \| (\d+) \|\n\| Love Hina', (fmt(sum(int(x[2].replace(',', '')) for x in g61)), str(sum(int(x[3]) for x in g61))))
-    need('rt-lovehina', proto, r'\| Love Hina Pocket \| ([\d.]+) µs \| ([\d,]+) \| (\d+) \|', lh[1:])
     need('rt-sig', proto, r'(The broken replies read [^.]*\.)', (re.search(r'(The broken replies read [^.]*\.)', rep).group(1),))
-    need('rt-dblidle', proto, r'no broken `0x81` in the (\d+) packets at double speed while idle', (tab[('double', 'idle')][0],))
+    need('rt-dblidle', proto, r'no broken `0x81` in the (\d+) game packets at double speed while idle', (tab[('double', 'idle')][0],))
 else:
     res('rt-hamster', False, 'reply-silence table not found in report.md')
+# ---------------------------------------------------------------- section 16: reply timing, games and the hardware tester
+hw = rd('hardware_tests/results/Printer_tester_1.md')
+tp = re.findall(r'\| tester, printing \| (\d+)–(\d*) µs \(median ([\d.]+)\) \| (\d+) \| (\d+) \|', hw)
+ti = re.findall(r'\| tester, idle \| (\d+)–(\d*) µs \(median ([\d.]+)\) \| (\d+) \| (\d+) \|', hw)
+gm = {n: (m, c.replace(',', ''), b) for n, m, c, b in re.findall(r'\| ([^|]+), printing \| ([\d.]+) µs \(median\) \| ([\d,]+) \| (\d+) \|', hw)}
+if tp and ti and gm:
+    need('hw-t0', proto, r'\| Arduino tester, no extra silence \| ([\d.]+) µs \| (\d+) \| (\d+) \|', tp[0][2:])
+    need('hw-t15', proto, r'\| Arduino tester, 15 µs more \| ([\d.]+) µs \| (\d+) \| (\d+) \|', tp[1][2:])
+    need('hw-t30', proto, r'\| Arduino tester, 30 µs more \| ([\d.]+) µs \| (\d+) \| (\d+) \|', tp[2][2:])
+    late = tp[3:]
+    need('hw-tlate', proto, r'\| Arduino tester, 45 to 90 µs more \| ([\d.]+) µs and later \| (\d+) \| (\d+) \|',
+         (late[0][2], str(sum(int(x[3]) for x in late)), str(sum(int(x[4]) for x in late))))
+    need('hw-hamster', proto, r'\| Hamster Club \| ([\d.]+) µs \| ([\d,]+) \| (\d+) \|', (gm['Hamster Club'][0], fmt(int(gm['Hamster Club'][1])), gm['Hamster Club'][2]))
+    g122 = [v for v in gm.values() if v[0] == '122.1']
+    need('hw-122', proto, r'Asteroids \| ([\d.]+) µs \| ([\d,]+) \| (\d+) \|', ('122.1', fmt(sum(int(v[1]) for v in g122)), str(sum(int(v[2]) for v in g122))))
+    need('hw-lovehina', proto, r'\| Love Hina Pocket \| ([\d.]+) µs \| ([\d,]+) \| (\d+) \|', (gm['Love hina pocket'][0], fmt(int(gm['Love hina pocket'][1])), gm['Love hina pocket'][2]))
+    need('hw-idle', proto, r'While idle no reply broke, even at ([\d.]+) µs \((\d+) tester polls', (ti[0][2], ti[0][3]))
+    res('hw-idle0', all(x[4] == '0' for x in ti), 'tester, idle: %s broken' % sum(int(x[4]) for x in ti))
+else:
+    res('hw-timing', False, 'reply-timing table not found in hardware_tests/results/Printer_tester_1.md')
 # ---------------------------------------------------------------- section 17, Pan Docs against the firmware
 s17 = proto[proto.index('## 17. Pan Docs'):] if '## 17. Pan Docs' in proto else ''
 for key, label in (('poll after data', 'Real replies to a status poll right after a data packet: '), ('Init', 'Real replies to Init: '),
