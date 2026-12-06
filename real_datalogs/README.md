@@ -36,7 +36,7 @@ python3 tools/datalog_reply_bytes.py real_datalogs/decoded/reply_bytes.csv
 
 Every picture the games sent to the printer during their captures, rebuilt from the data packets on the link with `tools/datalog_images.py` (for each capture: `python3 tools/datalog_images.py real_datalogs/decoded/NAME_bytes.npz real_datalogs/images`). Each is drawn with its Print's palette, at twice the size; prints sent one after another with no margin between them come out of the printer as one continuous picture and are joined. They are the data the games sent, not scans of the paper. The Game Boy Camera session is left out: its pictures are the owner's own photos.
 
-Hamster Club, the game that shows the Hamster Club effect most (`Printer_protocol.md` section 16), sent four pictures of 9 bands, uncompressed, with palette 0xE4 and exposure 0x40.
+Hamster Club, the game that shows the Hamster Club effect most (`Printer_protocol.md` section 16.1), sent four pictures of 9 bands, uncompressed, with palette 0xE4 and exposure 0x40.
 
 ### 1942
 
