@@ -94,16 +94,16 @@ DATA light grey, 5 ms later -> 81 00
 EMPTY -> 81 08
 PRINT -> 81 08
 then polls every 100 ms: 06 from 100 ms, 04 from 6100 ms
-first band: 144 of its 640 bytes black (cut short)
+band 1: 384 of 640 bytes black, then bytes 00; band 2: 576 bytes of the light grey packet, 64 left from before
 DATA compressed black (10 bytes) -> 81 00
 DATA light grey, 20 ms later -> 81 00
 EMPTY -> 81 08
 PRINT -> 81 08
 then polls every 100 ms: 06 from 100 ms, 04 from 6100 ms
-first band: 640 of its 640 bytes black (whole)
+band 1: 640 of 640 bytes black, then nothing else; band 2: 608 bytes of the light grey packet, 32 left from before
 DATA compressed black (10 bytes) -> 81 00
 DATA light grey, 100 ms later -> 81 08
 EMPTY -> 81 08
 PRINT -> 81 08
 then polls every 100 ms: 06 from 100 ms, 04 from 6100 ms
-first band: 640 of its 640 bytes black (whole)
+band 1: 640 of 640 bytes black, then nothing else; band 2: 640 bytes of the light grey packet, 0 left from before

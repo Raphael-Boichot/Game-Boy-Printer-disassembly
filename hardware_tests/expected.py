@@ -6,7 +6,7 @@
 Each test is the sketch's sequence with the sketch's delays; a byte takes 0.6 ms (8 bits of 61 us plus the
 Arduino's overhead). Test 14 (reply timing) has no expectation here: the emulator's exchange is instantaneous.
 """
-import os, sys
+import copy, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'emulator'))
 from gbprinter_emu import Printer, Link
 
@@ -111,12 +111,24 @@ for test in sys.argv[2:] or [str(k) for k in range(1, 14)] + ['15']:
         prep(); pkt(0x0F, pause=(3, 4), label='INQ, 4 ms pause after byte 3'); pkt(0x0F, label='INQ')
         pkt(0x0F, pause=(3, 7), label='INQ, 7 ms pause after byte 3'); pkt(0x0F, label='INQ')
     elif test == '15':
+        # SRAM order -> data order: where each byte of a slot is stored (two packets of known bytes on a copy)
+        def stored(data):
+            q = copy.deepcopy(p); Lq = Link(q, byte_us=BYTE_MS * 1000); Lq.packet(1); q.run_ms(100); Lq.packet(4, bytes(data)); q.run_ms(100)
+            return q
+        q1 = stored([i & 255 for i in range(640)]); q2 = stored([i >> 8 for i in range(640)])
+        addr = {q1.sram[a] | q2.sram[a] << 8: a for a in range(640)}
         for wait in (5, 20, 100):
-            prep(); pkt(4, bytes([0xFE, 0xFF] * 5), comp=1, label='DATA compressed black (10 bytes)'); p.run_ms(wait)
+            prep()
+            for k in range(0x1680):
+                p.sram[k] = 0x11                     # mark the memory, to see what the packets left untouched
+            pkt(4, bytes([0xFE, 0xFF] * 5), comp=1, label='DATA compressed black (10 bytes)'); p.run_ms(wait)
             pkt(4, LIGHT, label='DATA light grey, %d ms later' % wait)
-            s0 = bytes(p.sram[:640]); black = next((i for i, b in enumerate(s0) if b != 0xFF), 640)
             pkt(4, label='EMPTY'); pkt(2, PRINT, label='PRINT'); poll_until_idle('then')
-            out.append('first band: %d of its 640 bytes black (%s)' % (black, 'whole' if black == 640 else 'cut short'))
+            b1 = [p.sram[addr[i]] for i in range(640)]; b2 = [p.sram[640 + addr[i]] for i in range(640)]
+            n1 = next((i for i, b in enumerate(b1) if b != 0xFF), 640)
+            n2 = sum(1 for i in range(640) if b2[i] != 0x11)
+            out.append('band 1: %d of 640 bytes black, then %s; band 2: %d bytes of the light grey packet, %d left from before' % (
+                n1, ('bytes ' + ','.join(sorted({'%02X' % x for x in b1[n1:]}))) if n1 < 640 else 'nothing else', n2, 640 - n2))
             p.run_ms(1000)
     p.run_ms(300)
     print('\n'.join(out)); sys.stdout.flush(); out.clear()

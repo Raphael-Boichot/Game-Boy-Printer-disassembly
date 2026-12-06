@@ -344,7 +344,7 @@ void test(int k) {
       Serial.println(F("  Expected (Printer_protocol.md section 16): no broken reply while idle; while printing, broken replies only at the short gaps."));
       break;
     }
-    case 15: {  // a compressed run is expanded after its packet; the next data packet cuts it if it comes too soon
+    case 15: {  // a compressed run is expanded after its packet; a data packet that comes too soon is read as RLE until the slot is full
       static const byte rle[10] = { 0xFE, 0xFF, 0xFE, 0xFF, 0xFE, 0xFF, 0xFE, 0xFF, 0xFE, 0xFF };
       const word waits[3] = { 5, 20, 100 };
       for (byte j = 0; j < 3; j++) {
@@ -352,13 +352,13 @@ void test(int k) {
         P(0x04, 1, ram(rle, 10), "DATA compressed black (10 bytes)", 0x8100);
         delay(waits[j]);
         Serial.print(F("  waited ")); Serial.print(waits[j]); Serial.println(F(" ms more"));
-        P(0x04, 0, LIGHT, "DATA light grey", j == 2 ? 0x8108 : 0x8100);  // 08 once the black packet is committed
+        P(0x04, 0, LIGHT, "DATA light grey", j == 2 ? 0x8108 : 0x8100);  // 08 once the compressed packet is committed
         P(0x04, 0, NONE, "EMPTY", 0x8108);
         P(0x02, 0, PRINT_PL, "PRINT", 0x8108);
         pollUntilIdle(100);
         delay(1000);
       }
-      Serial.println(F("  Paper, three jobs: a band only partly black then light grey; then twice a fully black band then light grey."));
+      Serial.println(F("  Paper, three jobs of two bands: see hardware_tests/expected.txt (what is cut, what is lost)."));
       break;
     }
     default:
