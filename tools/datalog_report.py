@@ -108,13 +108,25 @@ for f in sorted(glob.glob(os.path.join(dec, '*_packets.csv'))):
             (busy if int(q['status'], 16) & 0x02 else nbusy).append(t)
             if int(q['status'], 16) & 0x02:
                 break
+gaprow, sig, echo = [], {}, [0, 0]
 for f in sorted(glob.glob(os.path.join(dec, '*_bytes.npz'))):
-    B = dict(np.load(f)); pk, _ = packets(B); si = B['sin']; rate = 'double' if np.median(B['bit_us']) < 90 else 'normal'; prev_ff = False
+    B = dict(np.load(f)); pk, _ = packets(B); si = B['sin']; so = B['sout']; rate = 'double' if np.median(B['bit_us']) < 90 else 'normal'; prev_ff = False
+    g, n, nb = [], 0, 0
     for p in pk:
         if p['r1'] == 0xFF or prev_ff:
             prev_ff = p['r1'] == 0xFF; continue
         k = (rate, 'printing' if (p['r1'] == 0x81 and p['st'] & 0x02) or p['r1'] in (0x01, 0x40, 0xC0) else 'idle')
         v = err.setdefault(k, [0, 0, 0]); v[0] += 1; v[1] += int((si[p['i']:p['e'] - 2] != 0).sum()); v[2] += int(p['r1'] != 0x81)
+        if k == ('double', 'printing'):
+            r = p['e'] - 2                         # the first reply byte: silence after the checksum byte (end = first edge + 8 bits)
+            g.append((B['t'][r] - B['t'][r - 1]) * 1e6 - 8 * B['bit_us'][r - 1]); n += 1; nb += int(p['r1'] != 0x81)
+            if p['r1'] != 0x81:
+                s = '%02X %02X' % (si[r], si[r + 1]); sig[s] = sig.get(s, 0) + 1
+            for q in range(p['i'] + 1, p['e'] - 2):
+                if si[q]:
+                    echo[0] += 1; echo[1] += int(si[q] == so[q - 1] >> 1)
+    if n:
+        gaprow.append((np.median(g), os.path.basename(f)[:-10], n, nb))
 L += ['', '## Timing rules of the firmware on the real printers', '',
       '- Idle reset: "image data full" (0x04) survived every silence up to %.1f ms between two status polls (%d cases) and was cleared after every silence from %.1f ms (%d cases); the firmware: 13 ticks of 10.24 ms, about 123-133 ms.' % (max(keep), len(keep), min(drop), len(drop)),
       '- Busy after PRINT: replies built up to %.1f ms after the PRINT packet are not busy (%d), from %.1f ms they are (%d); the firmware sets busy 26 ms after PRINT.' % (max(nbusy), len(nbusy), min(busy), len(busy)),
@@ -123,5 +135,11 @@ L += ['', '## Timing rules of the firmware on the real printers', '',
       '| Link rate | Printer | Packets | Stray bytes (not 0x00) | Broken 0x81 |', '|---|---|---|---|---|']
 for k in sorted(err):
     L.append('| %s | %s | %s | %d | %d |' % (k[0], k[1], '{:,}'.format(err[k][0]), err[k][1], err[k][2]))
+L += ['', 'At double speed while printing, by the silence the Game Boy leaves between the checksum byte and the first reply byte:', '',
+      '| Session | Silence before the reply | Packets | Broken 0x81 |', '|---|---|---|---|']
+for gp, nm, n, nb in sorted(gaprow):
+    L.append('| %s | %.1f us | %s | %d |' % (nm, gp, '{:,}'.format(n), nb))
+L += ['', 'The broken replies read %s. Of the %d stray bytes inside these packets, %d are the previous Game Boy byte shifted right by one bit.' % (
+    ', '.join('`%s` (%d)' % (s, c) for s, c in sorted(sig.items(), key=lambda x: -x[1])), echo[0], echo[1])]
 open(out, 'w').write('\n'.join(L) + '\n')
 print('\n'.join(L))

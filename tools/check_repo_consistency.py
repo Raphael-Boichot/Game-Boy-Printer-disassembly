@@ -183,6 +183,16 @@ if len(tab) == 4:
     need('rt-serial', proto, r'(\d+) broken `0x81` and (\d+) stray bytes in ([\d,]+) packets at double speed while printing; none and (\d+) in ([\d,]+) packets at normal speed while printing; (\d+) stray bytes in ([\d,]+) packets while idle', exp)
 else:
     res('rt-serial', False, 'serial-output table not found in report.md')
+gr = re.findall(r'\| (\w+) \| ([\d.]+) us \| ([\d,]+) \| (\d+) \|', rep)
+if gr:
+    h = [x for x in gr if x[0] == 'Hamster_Club'][0]; g61 = [x for x in gr if abs(float(x[1]) - 61) < 1]; lh = [x for x in gr if x[0] == 'Love_hina_pocket'][0]
+    need('rt-hamster', proto, r'\| Hamster Club \| ([\d.]+) µs \| ([\d,]+) \| (\d+) \|', h[1:])
+    need('rt-gap61', proto, r'\| ([\d,]+) \| (\d+) \|\n\| Love Hina', (fmt(sum(int(x[2].replace(',', '')) for x in g61)), str(sum(int(x[3]) for x in g61))))
+    need('rt-lovehina', proto, r'\| Love Hina Pocket \| ([\d.]+) µs \| ([\d,]+) \| (\d+) \|', lh[1:])
+    need('rt-sig', proto, r'(The broken replies read [^.]*\.)', (re.search(r'(The broken replies read [^.]*\.)', rep).group(1),))
+    need('rt-dblidle', proto, r'no broken `0x81` in the (\d+) packets at double speed while idle', (tab[('double', 'idle')][0],))
+else:
+    res('rt-hamster', False, 'reply-silence table not found in report.md')
 fitc = list(csv.DictReader(open(os.path.join(ROOT, 'real_datalogs', 'decoded', 'mech_fit.csv'))))
 revs = [float(r['revolution_s']) for r in fitc]
 need('rt-fit-csv', rep, r'revolution ([\d.]+) to ([\d.]+) s depending', ('%.3f' % min(revs), '%.3f' % max(revs)))

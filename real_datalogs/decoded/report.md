@@ -76,3 +76,16 @@ Every Game Boy byte clocked into the emulated printer at its real time; every pr
 | double | printing | 3,997 | 56 | 154 |
 | normal | idle | 3,662 | 4 | 0 |
 | normal | printing | 6,499 | 1 | 0 |
+
+At double speed while printing, by the silence the Game Boy leaves between the checksum byte and the first reply byte:
+
+| Session | Silence before the reply | Packets | Broken 0x81 |
+|---|---|---|---|
+| Hamster_Club | 30.5 us | 1,278 | 146 |
+| Densha_de_go_2 | 61.0 us | 242 | 0 |
+| Super_Mario_Bros_Deluxe | 61.0 us | 1,543 | 6 |
+| Links_awakening_DX | 61.0 us | 434 | 2 |
+| Asteroids | 61.1 us | 71 | 0 |
+| Love_hina_pocket | 305.2 us | 429 | 0 |
+
+The broken replies read `01 06` (126), `40 83` (18), `C0 83` (7), `01 02` (2), `01 03` (1). Of the 56 stray bytes inside these packets, 56 are the previous Game Boy byte shifted right by one bit.
