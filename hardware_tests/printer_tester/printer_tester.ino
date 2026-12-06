@@ -1,15 +1,20 @@
 /*
-  Game Boy Printer hypothesis tester (Arduino as the Game Boy).
+  Game Boy Printer hypothesis tester (Arduino as the Game Boy), fully autonomous.
   Derived from Raphaël Boichot's "Game Boy Printer standalone tester" (The-Arduino-SD-Game-Boy-Printer,
   Research/Game_Boy_Printer_standalone_tester, 2025): same wiring, same double-speed bit timing.
 
-  Each test sends a packet sequence that checks one statement of Printer_protocol.md (section 17 and others)
-  and prints the printer's replies next to the replies the firmware gives in the emulator
-  (hardware_tests/expected.txt). Hook the logic analyser on CLOCK, SOUT (Arduino -> printer) and SIN
-  (printer -> Arduino) for the whole session; the Serial Monitor log (115200 baud) names every packet.
+  No computer needed on the Arduino: power it from a USB charger, a power bank or a battery, and keep the
+  computer's USB port for the logic analyser. At power-on it runs every test once, in order:
+    test 0  waits for the printer (switch it on after the Arduino: the capture then holds the power-on),
+    tests 1 to 13, then test 14 (three 9-band jobs), then stops.
+  The logic analyser on CLOCK, SOUT (Arduino -> printer) and SIN (printer -> Arduino) records everything;
+  the replies are compared with the emulator's (hardware_tests/expected.txt) from the capture afterwards.
 
   Wiring (as the original tester): pin 2 CLOCK, pin 3 Arduino -> printer, pin 4 printer -> Arduino, GND.
-  Use: open the Serial Monitor, type a test number and Enter. 99 runs tests 1 to 13 in a row.
+  Optional 4th analyser channel on pin 5 (MARK): high during each test, starting with as many 1 ms pulses
+  as the test number (test 0: no pulse). Tests are also 2 s apart, so the capture can be cut without it.
+  LED (pin 13) at the end: steady = every compared reply as expected, fast blinking = at least one differs.
+  Serial (115200 baud) still prints the log if a computer happens to be connected; it is not needed.
   Paper: tests 2, 3, 7, 8, 9, 10, 11 print one small job each; test 14 prints three 9-band jobs.
 */
 
@@ -17,6 +22,7 @@ const byte CLOCK_PIN = 2;
 const byte TX_PIN = 3;   // Arduino -> printer (the printer's SIN)
 const byte RX_PIN = 4;   // printer -> Arduino (the printer's SOUT)
 const byte LED_PIN = 13;
+const byte MARK_PIN = 5;  // optional analyser channel: test markers
 const byte HALF_US = 30; // half a bit: about 61 us per bit with the pin overhead, the Game Boy's double speed
 
 // Types first: the Arduino IDE puts its function prototypes before the first function,
@@ -156,13 +162,13 @@ void test(int k) {
   t0 = millis();
   Serial.println(); Serial.print(F("== test ")); Serial.println(k);
   switch (k) {
-    case 0: {  // power-on: answered FF FF during the start-up homing (about 2.7 s)
-      Serial.println(F("  Switch the printer ON now (best: a 4th analyser channel on the printer's power). Polling every 50 ms for 10 s."));
-      long last = -1; unsigned long s = millis();
-      while (millis() - s < 10000UL) {
+    case 0: {  // power-on: answered FF FF during the start-up homing (about 2.7 s); waits for the printer
+      long last = -1; unsigned long s = millis(), good = 0;
+      while (true) {
         Reply r = packet(0x0F, 0, NONE);
         long v = ((long)r.r1 << 8) | r.r2;
         if (v != last) { Serial.print(F("    ")); Serial.print(millis() - s); Serial.print(F(" ms: ")); hex2(r.r1); Serial.print(' '); hex2(r.r2); Serial.println(); last = v; }
+        if (r.r1 == 0x81) { if (!good) good = millis(); if (millis() - good > 3000UL) break; } else good = 0;
         delay(45);
       }
       break;
@@ -339,34 +345,35 @@ void test(int k) {
   }
 }
 
-void menu() {
-  Serial.println();
-  Serial.println(F("Tests: 0 power-on | 1 checksum lag | 2 bad DATA checksum | 3 bad PRINT checksum, Init after a job | 4 poll clears 0x08"));
-  Serial.println(F("       5 PRINT without EMPTY | 6 length 0x3FF / 0x400 | 7 ten bands | 8 compression | 9 zeros after a job"));
-  Serial.println(F("       10 zeros while printing | 11 BREAK | 12 unknown commands | 13 byte timeout | 14 reply timing (3 jobs)"));
-  Serial.println(F("       99 = tests 1 to 13. Type a number and Enter."));
+void mark(int k) {  // MARK high for the whole test, with k 1-ms pulses at its start
+  for (int i = 0; i < k; i++) { digitalWrite(MARK_PIN, HIGH); delay(1); digitalWrite(MARK_PIN, LOW); delay(1); }
+  digitalWrite(MARK_PIN, HIGH);
 }
 
 void setup() {
   pinMode(LED_PIN, OUTPUT);
+  pinMode(MARK_PIN, OUTPUT);
   pinMode(CLOCK_PIN, OUTPUT);
   pinMode(TX_PIN, OUTPUT);
   pinMode(RX_PIN, INPUT_PULLUP);
+  digitalWrite(MARK_PIN, LOW);
   digitalWrite(CLOCK_PIN, HIGH);
   digitalWrite(TX_PIN, LOW);
-  Serial.begin(115200);
-  while (!Serial);
-  Serial.println(F("Game Boy Printer hypothesis tester"));
-  menu();
+  Serial.begin(115200);  // no wait for a computer: the tester runs on its own
+  Serial.println(F("Game Boy Printer hypothesis tester, autonomous run"));
+  delay(1000);
+  for (int k = 0; k <= 14; k++) {
+    mark(k);
+    test(k);
+    digitalWrite(MARK_PIN, LOW);
+    delay(2000);  // 2 s of silence between tests (each test starts with its own Init)
+  }
+  digitalWrite(CLOCK_PIN, HIGH);
+  digitalWrite(TX_PIN, LOW);
+  Serial.println(); Serial.print(F("End. PASS ")); Serial.print(nPass); Serial.print(F("  FAIL ")); Serial.println(nFail);
 }
 
-void loop() {
-  if (!Serial.available()) return;
-  long k = Serial.parseInt();
-  while (Serial.available()) Serial.read();
-  nPass = nFail = 0;
-  if (k == 99) for (int i = 1; i <= 13; i++) { test(i); delay(500); }
-  else test(k);
-  Serial.println(); Serial.print(F("PASS ")); Serial.print(nPass); Serial.print(F("  FAIL ")); Serial.println(nFail);
-  menu();
+void loop() {  // end of the run: LED steady if every compared reply matched, fast blinking otherwise
+  digitalWrite(LED_PIN, HIGH);
+  if (nFail) { delay(100); digitalWrite(LED_PIN, LOW); delay(100); }
 }
