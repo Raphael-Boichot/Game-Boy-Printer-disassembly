@@ -59,7 +59,7 @@ def poll_until_idle(tag, every=100):
 
 
 PRINT = bytes([1, 0x13, 0xE4, 0x40])
-for test in sys.argv[2:] or [str(k) for k in range(1, 14)] + ['15']:
+for test in sys.argv[2:] or [str(k) for k in range(1, 14)] + ['15', '16', '18', '19', '20']:
     out.append('== test %s' % test)
     if test == '1':
         prep(); pkt(0x0F, bad=True, label='INQ bad checksum'); pkt(0x0F, label='INQ'); pkt(0x0F, label='INQ')
@@ -130,5 +130,17 @@ for test in sys.argv[2:] or [str(k) for k in range(1, 14)] + ['15']:
             out.append('band 1: %d of 640 bytes black, then %s; band 2: %d bytes of the light grey packet, %d left from before' % (
                 n1, ('bytes ' + ','.join(sorted({'%02X' % x for x in b1[n1:]}))) if n1 < 640 else 'nothing else', n2, 640 - n2))
             p.run_ms(1000)
+    elif test == '16':
+        for sil in range(110, 141):
+            prep(); pkt(4); pkt(0x0F); p.run_ms(sil - 5)
+            pkt(0x0F, label='INQ after %d ms of silence' % sil)
+    elif test == '18':
+        prep(); pkt(4, LIGHT); pkt(4); pkt(2, PRINT, label='PRINT'); pkt(1, label='INIT right after PRINT'); poll_until_idle('then')
+        prep(); pkt(4, LIGHT); pkt(4); pkt(2, PRINT, label='PRINT'); p.run_ms(40 - 5); pkt(1, label='INIT 40 ms after PRINT'); poll_until_idle('then')
+    elif test in ('19', '20'):
+        band = bytes(((((t % 20) // 5) >> (b & 1)) & 1) * 0xFF for t in range(40) for b in range(16))
+        jobs = [(0xE4, 0x40), (0x00, 0x40), (0x1B, 0x40)] if test == '19' else [(0xE4, 0x00), (0xE4, 0x40), (0xE4, 0x7F), (0xE4, 0x80)]
+        for pal, ex in jobs:
+            prep(); pkt(4, band, label='DATA 4 grey levels'); pkt(4, label='EMPTY'); pkt(2, bytes([1, 0x13, pal, ex]), label='PRINT palette %02X exposure %02X' % (pal, ex)); poll_until_idle('then')
     p.run_ms(300)
     print('\n'.join(out)); sys.stdout.flush(); out.clear()

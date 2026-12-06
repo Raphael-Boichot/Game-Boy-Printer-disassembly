@@ -25,13 +25,13 @@ const byte LED_PIN = 13;
 const byte MARK_PIN = 5;  // optional analyser channel: test markers
 
 // The tests run at power-on, in this order. Test 0 waits until the printer answers; keep it first.
-// Full run: { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 }
-const byte RUN_TESTS[] = { 0, 15 };
+// Full run: { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20 }
+const byte RUN_TESTS[] = { 0, 16, 18, 19, 20 };
 const byte HALF_US = 30; // half a bit: about 61 us per bit with the pin overhead, the Game Boy's double speed
 
 // Types first: the Arduino IDE puts its function prototypes before the first function,
 // so every type a function uses must be declared above it.
-// payload: kind 0 none, 1 = the pair (a, b) repeated, 2 = zeros, 3 = bytes in RAM
+// payload: kind 0 none, 1 = the pair (a, b) repeated, 2 = zeros, 3 = bytes in RAM, 4 = four grey levels (white to black, 5 tiles each)
 struct Payload {
   byte kind, a, b;
   const byte *p;
@@ -60,10 +60,12 @@ Payload ram(const byte *p, word n) { Payload x = { 3, 0, 0, p, n }; return x; }
 const word BAND = 640;               // 2 tile rows of 20 tiles = one printed band
 #define LIGHT fill(0xFF, 0x00, BAND)  // colour 1 everywhere
 #define BLACK fill(0xFF, 0xFF, BAND)  // colour 3 everywhere
+const Payload STRIPES = { 4, 0, 0, 0, BAND };  // colours 0, 1, 2, 3 from left to right
 
 byte pbyte(const Payload &pl, word i) {
   if (pl.kind == 1) return (i & 1) ? pl.b : pl.a;
   if (pl.kind == 3) return pl.p[i];
+  if (pl.kind == 4) { byte c = ((i >> 4) % 20) / 5; return ((c >> (i & 1)) & 1) ? 0xFF : 0x00; }
   return 0;
 }
 
@@ -359,6 +361,45 @@ void test(int k) {
         delay(1000);
       }
       Serial.println(F("  Paper, three jobs of two bands: see hardware_tests/expected.txt (what is cut, what is lost)."));
+      break;
+    }
+    case 16:  // the idle reset: 0x04 kept or cleared after a silence of 110 to 140 ms (firmware: 13 ticks of 10.24 ms)
+      for (byte sil = 110; sil <= 140; sil++) {
+        prep();
+        packet(0x04, 0, NONE);         // the empty data packet sets 0x04
+        packet(0x0F, 0, NONE);         // lifts the mask on 0x04
+        delay(sil - 5);                // the packet already waited 5 ms
+        show(F("INQ after the silence"), packet(0x0F, 0, NONE), -1);
+      }
+      Serial.println(F("  Expected: 81 04 up to a silence of about 123-133 ms, then 81 00 (the analyser gives the exact silences)."));
+      break;
+    case 18:  // Init right after Print is executed and the print still runs; 40 ms after, it is refused
+      prep();
+      P(0x04, 0, LIGHT, "DATA", 0x8100); P(0x04, 0, NONE, "EMPTY", 0x8108); P(0x02, 0, PRINT_PL, "PRINT", 0x8108);
+      P(0x01, 0, NONE, "INIT right after PRINT", 0x8100);
+      pollUntilIdle(100);
+      prep();
+      P(0x04, 0, LIGHT, "DATA", 0x8100); P(0x04, 0, NONE, "EMPTY", 0x8108); P(0x02, 0, PRINT_PL, "PRINT", 0x8108);
+      delay(35);
+      P(0x01, 0, NONE, "INIT 40 ms after PRINT", 0x810A);
+      pollUntilIdle(100);
+      Serial.println(F("  Expected polls: 02 then 00 (first job), 0E then 04 (second job). Paper: two light grey bands."));
+      break;
+    case 19:  // palette: 0x00 prints like 0xE4; 0x1B inverts
+    case 20: {  // exposure: 0x00 lighter, 0x7F darker than 0x40; 0x80 and above print like 0x40
+      const byte pals[4] = { 0xE4, 0x00, 0x1B, 0 }, expos[4] = { 0x00, 0x40, 0x7F, 0x80 };
+      byte jobs = (k == 19) ? 3 : 4;
+      for (byte j = 0; j < jobs; j++) {
+        byte args[4] = { 1, 0x13, (k == 19) ? pals[j] : (byte)0xE4, (k == 19) ? (byte)0x40 : expos[j] };
+        prep();
+        P(0x04, 0, STRIPES, "DATA 4 grey levels", 0x8100);
+        P(0x04, 0, NONE, "EMPTY", 0x8108);
+        Serial.print(F("  palette ")); hex2(args[2]); Serial.print(F(" exposure ")); hex2(args[3]); Serial.println();
+        P(0x02, 0, ram(args, 4), "PRINT", 0x8108);
+        pollUntilIdle(100);
+      }
+      if (k == 19) Serial.println(F("  Paper: white, light, dark, black from left to right twice (E4 and 00), then reversed (1B)."));
+      else Serial.println(F("  Paper: exposure 00 lighter, 7F darker than 40; 80 the same as 40."));
       break;
     }
     default:
