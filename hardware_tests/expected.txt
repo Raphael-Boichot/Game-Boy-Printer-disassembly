@@ -107,3 +107,72 @@ EMPTY -> 81 08
 PRINT -> 81 08
 then polls every 100 ms: 06 from 100 ms, 04 from 6100 ms
 band 1: 640 of 640 bytes black, then nothing else; band 2: 640 bytes of the light grey packet, 0 left from before
+== test 16
+INQ after 110 ms of silence -> 81 04
+INQ after 111 ms of silence -> 81 04
+INQ after 112 ms of silence -> 81 04
+INQ after 113 ms of silence -> 81 04
+INQ after 114 ms of silence -> 81 04
+INQ after 115 ms of silence -> 81 04
+INQ after 116 ms of silence -> 81 04
+INQ after 117 ms of silence -> 81 04
+INQ after 118 ms of silence -> 81 04
+INQ after 119 ms of silence -> 81 04
+INQ after 120 ms of silence -> 81 04
+INQ after 121 ms of silence -> 81 04
+INQ after 122 ms of silence -> 81 04
+INQ after 123 ms of silence -> 81 04
+INQ after 124 ms of silence -> 81 04
+INQ after 125 ms of silence -> 81 04
+INQ after 126 ms of silence -> 81 04
+INQ after 127 ms of silence -> 81 04
+INQ after 128 ms of silence -> 81 04
+INQ after 129 ms of silence -> 81 04
+INQ after 130 ms of silence -> 81 00
+INQ after 131 ms of silence -> 81 00
+INQ after 132 ms of silence -> 81 00
+INQ after 133 ms of silence -> 81 00
+INQ after 134 ms of silence -> 81 00
+INQ after 135 ms of silence -> 81 00
+INQ after 136 ms of silence -> 81 00
+INQ after 137 ms of silence -> 81 00
+INQ after 138 ms of silence -> 81 00
+INQ after 139 ms of silence -> 81 00
+INQ after 140 ms of silence -> 81 00
+== test 18
+PRINT -> 81 08
+INIT right after PRINT -> 81 00
+then polls every 100 ms: 02 from 100 ms, 00 from 5100 ms
+PRINT -> 81 08
+INIT 40 ms after PRINT -> 81 0A
+then polls every 100 ms: 0E from 100 ms, 04 from 5100 ms
+== test 19
+DATA 4 grey levels -> 81 00
+EMPTY -> 81 08
+PRINT palette E4 exposure 40 -> 81 08
+then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+DATA 4 grey levels -> 81 00
+EMPTY -> 81 08
+PRINT palette 00 exposure 40 -> 81 08
+then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+DATA 4 grey levels -> 81 00
+EMPTY -> 81 08
+PRINT palette 1B exposure 40 -> 81 08
+then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+== test 20
+DATA 4 grey levels -> 81 00
+EMPTY -> 81 08
+PRINT palette E4 exposure 00 -> 81 08
+then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+DATA 4 grey levels -> 81 00
+EMPTY -> 81 08
+PRINT palette E4 exposure 40 -> 81 08
+then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+DATA 4 grey levels -> 81 00
+EMPTY -> 81 08
+PRINT palette E4 exposure 7F -> 81 08
+then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+DATA 4 grey levels -> 81 00
+EMPTY -> 81 08
+PRINT palette E4 exposure 80 -> 81 08
+then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
