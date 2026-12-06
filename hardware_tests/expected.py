@@ -59,7 +59,7 @@ def poll_until_idle(tag, every=100):
 
 
 PRINT = bytes([1, 0x13, 0xE4, 0x40])
-for test in sys.argv[2:] or [str(k) for k in range(1, 14)]:
+for test in sys.argv[2:] or [str(k) for k in range(1, 14)] + ['15']:
     out.append('== test %s' % test)
     if test == '1':
         prep(); pkt(0x0F, bad=True, label='INQ bad checksum'); pkt(0x0F, label='INQ'); pkt(0x0F, label='INQ')
@@ -110,5 +110,13 @@ for test in sys.argv[2:] or [str(k) for k in range(1, 14)]:
     elif test == '13':
         prep(); pkt(0x0F, pause=(3, 4), label='INQ, 4 ms pause after byte 3'); pkt(0x0F, label='INQ')
         pkt(0x0F, pause=(3, 7), label='INQ, 7 ms pause after byte 3'); pkt(0x0F, label='INQ')
+    elif test == '15':
+        for wait in (5, 20, 100):
+            prep(); pkt(4, bytes([0xFE, 0xFF] * 5), comp=1, label='DATA compressed black (10 bytes)'); p.run_ms(wait)
+            pkt(4, LIGHT, label='DATA light grey, %d ms later' % wait)
+            s0 = bytes(p.sram[:640]); black = next((i for i, b in enumerate(s0) if b != 0xFF), 640)
+            pkt(4, label='EMPTY'); pkt(2, PRINT, label='PRINT'); poll_until_idle('then')
+            out.append('first band: %d of its 640 bytes black (%s)' % (black, 'whole' if black == 640 else 'cut short'))
+            p.run_ms(1000)
     p.run_ms(300)
     print('\n'.join(out)); sys.stdout.flush(); out.clear()

@@ -6,7 +6,7 @@
   No computer needed on the Arduino: power it from a USB charger, a power bank or a battery, and keep the
   computer's USB port for the logic analyser. At power-on it runs every test once, in order:
     test 0  waits for the printer (switch it on after the Arduino: the capture then holds the power-on),
-    tests 1 to 13, then test 14 (three 9-band jobs), then stops.
+    the tests listed in RUN_TESTS (below), then stops.
   The logic analyser on CLOCK, SOUT (Arduino -> printer) and SIN (printer -> Arduino) records everything;
   the replies are compared with the emulator's (hardware_tests/expected.txt) from the capture afterwards.
 
@@ -23,6 +23,10 @@ const byte TX_PIN = 3;   // Arduino -> printer (the printer's SIN)
 const byte RX_PIN = 4;   // printer -> Arduino (the printer's SOUT)
 const byte LED_PIN = 13;
 const byte MARK_PIN = 5;  // optional analyser channel: test markers
+
+// The tests run at power-on, in this order. Test 0 waits until the printer answers; keep it first.
+// Full run: { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 }
+const byte RUN_TESTS[] = { 0, 15 };
 const byte HALF_US = 30; // half a bit: about 61 us per bit with the pin overhead, the Game Boy's double speed
 
 // Types first: the Arduino IDE puts its function prototypes before the first function,
@@ -247,7 +251,7 @@ void test(int k) {
       P(0x04, 0, NONE, "EMPTY", 0x8108);
       P(0x02, 0, PRINT_PL, "PRINT", 0x8108);
       pollUntilIdle(100);
-      Serial.println(F("  Paper: one BLACK band, then one light grey band."));
+      Serial.println(F("  Paper: a band only partly black, then light grey: the next packet comes before the black run is expanded (test 15)."));
       break;
     }
     case 9:  // 16 zero bytes after a job: a bad sync byte, the printer posts an Init
@@ -340,6 +344,23 @@ void test(int k) {
       Serial.println(F("  Expected (Printer_protocol.md section 16): no broken reply while idle; while printing, broken replies only at the short gaps."));
       break;
     }
+    case 15: {  // a compressed run is expanded after its packet; the next data packet cuts it if it comes too soon
+      static const byte rle[10] = { 0xFE, 0xFF, 0xFE, 0xFF, 0xFE, 0xFF, 0xFE, 0xFF, 0xFE, 0xFF };
+      const word waits[3] = { 5, 20, 100 };
+      for (byte j = 0; j < 3; j++) {
+        prep();
+        P(0x04, 1, ram(rle, 10), "DATA compressed black (10 bytes)", 0x8100);
+        delay(waits[j]);
+        Serial.print(F("  waited ")); Serial.print(waits[j]); Serial.println(F(" ms more"));
+        P(0x04, 0, LIGHT, "DATA light grey", j == 2 ? 0x8108 : 0x8100);  // 08 once the black packet is committed
+        P(0x04, 0, NONE, "EMPTY", 0x8108);
+        P(0x02, 0, PRINT_PL, "PRINT", 0x8108);
+        pollUntilIdle(100);
+        delay(1000);
+      }
+      Serial.println(F("  Paper, three jobs: a band only partly black then light grey; then twice a fully black band then light grey."));
+      break;
+    }
     default:
       Serial.println(F("  no such test"));
   }
@@ -362,7 +383,8 @@ void setup() {
   Serial.begin(115200);  // no wait for a computer: the tester runs on its own
   Serial.println(F("Game Boy Printer hypothesis tester, autonomous run"));
   delay(1000);
-  for (int k = 0; k <= 14; k++) {
+  for (byte n = 0; n < sizeof(RUN_TESTS); n++) {
+    int k = RUN_TESTS[n];
     mark(k);
     test(k);
     digitalWrite(MARK_PIN, LOW);

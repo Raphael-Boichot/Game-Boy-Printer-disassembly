@@ -88,3 +88,22 @@ INQ, 4 ms pause after byte 3 -> 81 00
 INQ -> 81 00
 INQ, 7 ms pause after byte 3 -> FF FF
 INQ -> 81 00
+== test 15
+DATA compressed black (10 bytes) -> 81 00
+DATA light grey, 5 ms later -> 81 00
+EMPTY -> 81 08
+PRINT -> 81 08
+then polls every 100 ms: 06 from 100 ms, 04 from 6100 ms
+first band: 144 of its 640 bytes black (cut short)
+DATA compressed black (10 bytes) -> 81 00
+DATA light grey, 20 ms later -> 81 00
+EMPTY -> 81 08
+PRINT -> 81 08
+then polls every 100 ms: 06 from 100 ms, 04 from 6100 ms
+first band: 640 of its 640 bytes black (whole)
+DATA compressed black (10 bytes) -> 81 00
+DATA light grey, 100 ms later -> 81 08
+EMPTY -> 81 08
+PRINT -> 81 08
+then polls every 100 ms: 06 from 100 ms, 04 from 6100 ms
+first band: 640 of its 640 bytes black (whole)
