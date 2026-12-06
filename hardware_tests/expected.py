@@ -59,7 +59,7 @@ def poll_until_idle(tag, every=100):
 
 
 PRINT = bytes([1, 0x13, 0xE4, 0x40])
-for test in sys.argv[2:] or [str(k) for k in range(1, 14)] + ['15', '16', '18', '19', '20', '21', '22', '23', '24']:
+for test in sys.argv[2:] or [str(k) for k in range(1, 14)] + ['15', '16', '18', '19', '20', '21', '22', '23', '24', '25']:
     out.append('== test %s' % test)
     if test == '1':
         prep(); pkt(0x0F, bad=True, label='INQ bad checksum'); pkt(0x0F, label='INQ'); pkt(0x0F, label='INQ')
@@ -163,5 +163,17 @@ for test in sys.argv[2:] or [str(k) for k in range(1, 14)] + ['15', '16', '18', 
         prep(); pkt(4, LIGHT); pkt(4); pkt(2, bytes([2, 0x00, 0xE4, 0x40]), label='PRINT 2 copies, no margins'); poll_until_idle('then')
         prep(); pkt(4); pkt(2, bytes([0, 0x03, 0xE4, 0x40]), label='PRINT 0 sheets, margin 3 (feed only)'); poll_until_idle('then')
         prep(); pkt(4, LIGHT); pkt(4); pkt(2, PRINT, label='PRINT'); p.run_ms(500); pkt(2, PRINT, label='PRINT again while printing'); poll_until_idle('then')
+    elif test == '25':
+        NOMARGIN = bytes([1, 0x00, 0xE4, 0x40])
+        prep()
+        for _ in range(3):
+            pkt(4, LIGHT)
+        pkt(4); pkt(2, NOMARGIN, label='PRINT 3 bands, no margins'); p.run_ms(1500); pkt(8, label='BREAK 1.5 s later (printing a band)')
+        pkt(4, BLACK, label='DATA right after'); pkt(0x0F, label='INQ')
+        for _ in range(30):
+            p.run_ms(100); pkt(0x0F)
+        pkt(0x0F, label='INQ after 3 s of polls'); pkt(4, BLACK, label='DATA'); pkt(0x0F, label='INQ')
+        p.run_ms(300); pkt(4, BLACK, label='DATA after 300 ms of silence'); pkt(0x0F, label='INQ')
+        pkt(1, label='INIT'); pkt(4, BLACK, label='DATA'); pkt(4, label='EMPTY'); pkt(2, NOMARGIN, label='PRINT'); poll_until_idle('then')
     p.run_ms(300)
     print('\n'.join(out)); sys.stdout.flush(); out.clear()

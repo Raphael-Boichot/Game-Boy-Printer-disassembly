@@ -217,3 +217,18 @@ then polls every 100 ms: 06 from 100 ms, 04 from 3100 ms
 PRINT -> 81 08
 PRINT again while printing -> 81 02
 then polls every 100 ms: 06 from 100 ms, 04 from 4700 ms
+== test 25
+PRINT 3 bands, no margins -> 81 08
+BREAK 1.5 s later (printing a band) -> 81 02
+DATA right after -> 81 02
+INQ -> 81 06
+INQ after 3 s of polls -> 81 04
+DATA -> 81 14
+INQ -> 81 14
+DATA after 300 ms of silence -> 81 00
+INQ -> 81 00
+INIT -> 81 00
+DATA -> 81 00
+EMPTY -> 81 08
+PRINT -> 81 08
+then polls every 100 ms: 06 from 100 ms, 04 from 1100 ms

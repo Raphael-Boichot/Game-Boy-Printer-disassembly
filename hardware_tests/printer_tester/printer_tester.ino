@@ -25,8 +25,8 @@ const byte LED_PIN = 13;
 const byte MARK_PIN = 5;  // optional analyser channel: test markers
 
 // The tests run at power-on, in this order. Test 0 waits until the printer answers; keep it first.
-// Full run: { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24 }
-const byte RUN_TESTS[] = { 0, 21, 22, 23, 24 };
+// Full run: { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25 }
+const byte RUN_TESTS[] = { 0, 25 };
 const byte HALF_US = 30; // half a bit: about 61 us per bit with the pin overhead, the Game Boy's double speed
 
 // Types first: the Arduino IDE puts its function prototypes before the first function,
@@ -441,6 +441,29 @@ void test(int k) {
       prep(); P(0x04, 0, LIGHT, "DATA", 0x8100); P(0x04, 0, NONE, "EMPTY", 0x8108); P(0x02, 0, PRINT_PL, "PRINT", 0x8108);
       delay(500); P(0x02, 0, PRINT_PL, "PRINT again while printing", 0x8102); pollUntilIdle(100);
       Serial.println(F("  Paper: two light grey bands with no gap; a blank feed; one light grey band."));
+      break;
+    }
+    case 25: {  // a Break while a band prints blocks data until Init or the idle reset
+      static const byte nomargin[4] = { 1, 0x00, 0xE4, 0x40 };
+      prep();
+      for (byte i = 0; i < 3; i++) packet(0x04, 0, LIGHT);
+      packet(0x04, 0, NONE);
+      P(0x02, 0, ram(nomargin, 4), "PRINT 3 bands, no margins", 0x8108);
+      delay(1500);
+      P(0x08, 0, NONE, "BREAK 1.5 s later (printing a band)", 0x8102);
+      P(0x04, 0, BLACK, "DATA right after", -1);
+      INQ("INQ", -1);
+      for (byte i = 0; i < 30; i++) { delay(100); packet(0x0F, 0, NONE); }
+      INQ("INQ after 3 s of polls", 0x8104);
+      P(0x04, 0, BLACK, "DATA", 0x8114);
+      INQ("INQ", 0x8114);
+      delay(300);
+      P(0x04, 0, BLACK, "DATA after 300 ms of silence", 0x8100);
+      INQ("INQ", 0x8100);
+      P(0x01, 0, NONE, "INIT", 0x8100);
+      P(0x04, 0, BLACK, "DATA", 0x8100); P(0x04, 0, NONE, "EMPTY", 0x8108); P(0x02, 0, ram(nomargin, 4), "PRINT", 0x8108);
+      pollUntilIdle(100);
+      Serial.println(F("  Paper: part of the light grey job (stopped after the band in progress), then one black band."));
       break;
     }
     default:
