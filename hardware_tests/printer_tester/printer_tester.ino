@@ -19,6 +19,17 @@ const byte RX_PIN = 4;   // printer -> Arduino (the printer's SOUT)
 const byte LED_PIN = 13;
 const byte HALF_US = 30; // half a bit: about 61 us per bit with the pin overhead, the Game Boy's double speed
 
+// Types first: the Arduino IDE puts its function prototypes before the first function,
+// so every type a function uses must be declared above it.
+// payload: kind 0 none, 1 = the pair (a, b) repeated, 2 = zeros, 3 = bytes in RAM
+struct Payload {
+  byte kind, a, b;
+  const byte *p;
+  word n;
+};
+const Payload NONE = { 0, 0, 0, 0, 0 };
+struct Reply { byte r1, r2; };
+
 // ------------------------------------------------------------------ link layer
 byte xfer(byte b) {  // one byte, MSB first; the bit is read on the rising edge, like a Game Boy
   byte r = 0;
@@ -33,13 +44,6 @@ byte xfer(byte b) {  // one byte, MSB first; the bit is read on the rising edge,
   return r;
 }
 
-// payload: kind 0 none, 1 = the pair (a, b) repeated, 2 = zeros, 3 = bytes in RAM
-struct Payload {
-  byte kind, a, b;
-  const byte *p;
-  word n;
-};
-const Payload NONE = { 0, 0, 0, 0, 0 };
 Payload fill(byte a, byte b, word n) { Payload x = { 1, a, b, 0, n }; return x; }
 Payload zeros(word n) { Payload x = { 2, 0, 0, 0, n }; return x; }
 Payload ram(const byte *p, word n) { Payload x = { 3, 0, 0, p, n }; return x; }
@@ -53,7 +57,6 @@ byte pbyte(const Payload &pl, word i) {
   return 0;
 }
 
-struct Reply { byte r1, r2; };
 // Options of one packet
 bool optBad = false;        // send a wrong checksum (both bytes XOR 0x01)
 int optPauseAt = -1;        // pause before byte number optPauseAt (0 = the 0x88)
