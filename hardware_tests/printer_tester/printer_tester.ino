@@ -463,7 +463,7 @@ void test(int k) {
       P(0x01, 0, NONE, "INIT", 0x8100);
       P(0x04, 0, BLACK, "DATA", 0x8100); P(0x04, 0, NONE, "EMPTY", 0x8108); P(0x02, 0, ram(nomargin, 4), "PRINT", 0x8108);
       pollUntilIdle(100);
-      Serial.println(F("  Paper: part of the light grey job (stopped after the band in progress), then one black band."));
+      Serial.println(F("  Paper: two of the three light grey bands (the one in progress at the Break is finished), then one black band."));
       break;
     }
     default:
