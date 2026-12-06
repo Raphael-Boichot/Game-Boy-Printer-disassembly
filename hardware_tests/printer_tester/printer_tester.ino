@@ -25,8 +25,8 @@ const byte LED_PIN = 13;
 const byte MARK_PIN = 5;  // optional analyser channel: test markers
 
 // The tests run at power-on, in this order. Test 0 waits until the printer answers; keep it first.
-// Full run: { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20 }
-const byte RUN_TESTS[] = { 0, 16, 18, 19, 20 };
+// Full run: { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24 }
+const byte RUN_TESTS[] = { 0, 21, 22, 23, 24 };
 const byte HALF_US = 30; // half a bit: about 61 us per bit with the pin overhead, the Game Boy's double speed
 
 // Types first: the Arduino IDE puts its function prototypes before the first function,
@@ -400,6 +400,47 @@ void test(int k) {
       }
       if (k == 19) Serial.println(F("  Paper: white, light, dark, black from left to right twice (E4 and 00), then reversed (1B)."));
       else Serial.println(F("  Paper: exposure 00 lighter, 7F darker than 40; 80 the same as 40."));
+      break;
+    }
+    case 21: {  // packet errors (no paper)
+      static const byte three[3] = { 1, 0x13, 0xE4 };
+      prep(); P(0x04, 0, NONE, "EMPTY", 0x8100); P(0x04, 0, NONE, "second EMPTY", 0x8110); INQ("INQ", 0x8114);
+      prep(); P(0x04, 2, LIGHT, "DATA compression 2", 0x8110); INQ("INQ", 0x8110);
+      prep(); P(0x04, 0, NONE, "EMPTY", 0x8100); P(0x04, 0, LIGHT, "DATA after EMPTY", 0x8110); INQ("INQ", 0x8114);
+      prep(); P(0x04, 0, LIGHT, "DATA", 0x8100); P(0x04, 0, NONE, "EMPTY", 0x8108); P(0x02, 0, ram(three, 3), "PRINT with 3 arguments", 0x8118); INQ("INQ", 0x8114);
+      prep(); P(0x04, 1, zeros(0x400), "DATA compressed, length 0x400", 0x8100); INQ("INQ", 0x8100);
+      prep();
+      break;
+    }
+    case 22:  // Break while idle, and data after a Break without Init
+      prep();
+      P(0x08, 0, NONE, "BREAK while idle", 0x8100); P(0x04, 0, LIGHT, "DATA", 0x8100); INQ("INQ", 0x8100);
+      P(0x01, 0, NONE, "INIT", 0x8100); P(0x04, 0, LIGHT, "DATA", 0x8100); INQ("INQ", 0x8100);
+      prep();
+      for (byte i = 0; i < 3; i++) packet(0x04, 0, LIGHT);
+      packet(0x04, 0, NONE);
+      P(0x02, 0, PRINT_PL, "PRINT 3 bands", 0x8108);
+      delay(1000); P(0x08, 0, NONE, "BREAK", 0x8102);
+      delay(3000);
+      P(0x04, 0, BLACK, "DATA black, no INIT", 0x8100); P(0x04, 0, NONE, "EMPTY", 0x8108); P(0x02, 0, PRINT_PL, "PRINT", 0x8108);
+      pollUntilIdle(100);
+      Serial.println(F("  Paper: nothing for the broken job, then one BLACK band (emulator)."));
+      break;
+    case 23:  // data after a print without Init: a new image
+      prep();
+      P(0x04, 0, LIGHT, "DATA", 0x8100); P(0x04, 0, NONE, "EMPTY", 0x8108); P(0x02, 0, PRINT_PL, "PRINT", 0x8108);
+      pollUntilIdle(100);
+      P(0x04, 0, BLACK, "DATA black, no INIT", 0x8100); P(0x04, 0, NONE, "EMPTY", 0x8108); P(0x02, 0, PRINT_PL, "PRINT", 0x8108);
+      pollUntilIdle(100);
+      Serial.println(F("  Paper: one light grey band, then ONE black band (not light grey + black)."));
+      break;
+    case 24: {  // copies, feed only, Print while printing
+      static const byte two[4] = { 2, 0x00, 0xE4, 0x40 }, feed[4] = { 0, 0x03, 0xE4, 0x40 };
+      prep(); P(0x04, 0, LIGHT, "DATA", 0x8100); P(0x04, 0, NONE, "EMPTY", 0x8108); P(0x02, 0, ram(two, 4), "PRINT 2 copies, no margins", 0x8108); pollUntilIdle(100);
+      prep(); P(0x04, 0, NONE, "EMPTY", 0x8100); P(0x02, 0, ram(feed, 4), "PRINT 0 sheets, margin 3 (feed only)", 0x8100); pollUntilIdle(100);
+      prep(); P(0x04, 0, LIGHT, "DATA", 0x8100); P(0x04, 0, NONE, "EMPTY", 0x8108); P(0x02, 0, PRINT_PL, "PRINT", 0x8108);
+      delay(500); P(0x02, 0, PRINT_PL, "PRINT again while printing", 0x8102); pollUntilIdle(100);
+      Serial.println(F("  Paper: two light grey bands with no gap; a blank feed; one light grey band."));
       break;
     }
     default:

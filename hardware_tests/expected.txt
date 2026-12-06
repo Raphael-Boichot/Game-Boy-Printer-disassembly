@@ -176,3 +176,44 @@ DATA 4 grey levels -> 81 00
 EMPTY -> 81 08
 PRINT palette E4 exposure 80 -> 81 08
 then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+== test 21
+EMPTY -> 81 00
+second EMPTY -> 81 10
+INQ -> 81 14
+DATA compression 2 -> 81 10
+INQ -> 81 10
+EMPTY -> 81 00
+DATA after EMPTY -> 81 10
+INQ -> 81 14
+PRINT with 3 arguments -> 81 18
+INQ -> 81 14
+DATA compressed, length 0x400 -> 81 00
+INQ -> 81 00
+== test 22
+BREAK while idle -> 81 00
+DATA -> 81 00
+INQ -> 81 00
+INIT -> 81 00
+DATA -> 81 00
+INQ -> 81 00
+PRINT 3 bands -> 81 08
+BREAK -> 81 02
+DATA black, no INIT -> 81 00
+EMPTY -> 81 08
+PRINT -> 81 08
+then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+== test 23
+PRINT -> 81 08
+job 1 polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+DATA black, no INIT -> 81 00
+EMPTY -> 81 08
+PRINT -> 81 08
+job 2 polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+== test 24
+PRINT 2 copies, no margins -> 81 08
+then polls every 100 ms: 06 from 100 ms, 04 from 2200 ms
+PRINT 0 sheets, margin 3 (feed only) -> 81 00
+then polls every 100 ms: 06 from 100 ms, 04 from 3100 ms
+PRINT -> 81 08
+PRINT again while printing -> 81 02
+then polls every 100 ms: 06 from 100 ms, 04 from 4700 ms

@@ -59,7 +59,7 @@ def poll_until_idle(tag, every=100):
 
 
 PRINT = bytes([1, 0x13, 0xE4, 0x40])
-for test in sys.argv[2:] or [str(k) for k in range(1, 14)] + ['15', '16', '18', '19', '20']:
+for test in sys.argv[2:] or [str(k) for k in range(1, 14)] + ['15', '16', '18', '19', '20', '21', '22', '23', '24']:
     out.append('== test %s' % test)
     if test == '1':
         prep(); pkt(0x0F, bad=True, label='INQ bad checksum'); pkt(0x0F, label='INQ'); pkt(0x0F, label='INQ')
@@ -142,5 +142,26 @@ for test in sys.argv[2:] or [str(k) for k in range(1, 14)] + ['15', '16', '18', 
         jobs = [(0xE4, 0x40), (0x00, 0x40), (0x1B, 0x40)] if test == '19' else [(0xE4, 0x00), (0xE4, 0x40), (0xE4, 0x7F), (0xE4, 0x80)]
         for pal, ex in jobs:
             prep(); pkt(4, band, label='DATA 4 grey levels'); pkt(4, label='EMPTY'); pkt(2, bytes([1, 0x13, pal, ex]), label='PRINT palette %02X exposure %02X' % (pal, ex)); poll_until_idle('then')
+    elif test == '21':
+        prep(); pkt(4, label='EMPTY'); pkt(4, label='second EMPTY'); pkt(0x0F, label='INQ')
+        prep(); pkt(4, LIGHT, comp=2, label='DATA compression 2'); pkt(0x0F, label='INQ')
+        prep(); pkt(4, label='EMPTY'); pkt(4, LIGHT, label='DATA after EMPTY'); pkt(0x0F, label='INQ')
+        prep(); pkt(4, LIGHT); pkt(4); pkt(2, bytes([1, 0x13, 0xE4]), label='PRINT with 3 arguments'); pkt(0x0F, label='INQ')
+        prep(); pkt(4, bytes(0x400), comp=1, label='DATA compressed, length 0x400'); pkt(0x0F, label='INQ')
+        prep()
+    elif test == '22':
+        prep(); pkt(8, label='BREAK while idle'); pkt(4, LIGHT, label='DATA'); pkt(0x0F, label='INQ'); pkt(1, label='INIT'); pkt(4, LIGHT, label='DATA'); pkt(0x0F, label='INQ')
+        prep()
+        for _ in range(3):
+            pkt(4, LIGHT)
+        pkt(4); pkt(2, PRINT, label='PRINT 3 bands'); p.run_ms(1000); pkt(8, label='BREAK'); p.run_ms(3000)
+        pkt(4, BLACK, label='DATA black, no INIT'); pkt(4, label='EMPTY'); pkt(2, PRINT, label='PRINT'); poll_until_idle('then')
+    elif test == '23':
+        prep(); pkt(4, LIGHT); pkt(4); pkt(2, PRINT, label='PRINT'); poll_until_idle('job 1')
+        pkt(4, BLACK, label='DATA black, no INIT'); pkt(4, label='EMPTY'); pkt(2, PRINT, label='PRINT'); poll_until_idle('job 2')
+    elif test == '24':
+        prep(); pkt(4, LIGHT); pkt(4); pkt(2, bytes([2, 0x00, 0xE4, 0x40]), label='PRINT 2 copies, no margins'); poll_until_idle('then')
+        prep(); pkt(4); pkt(2, bytes([0, 0x03, 0xE4, 0x40]), label='PRINT 0 sheets, margin 3 (feed only)'); poll_until_idle('then')
+        prep(); pkt(4, LIGHT); pkt(4); pkt(2, PRINT, label='PRINT'); p.run_ms(500); pkt(2, PRINT, label='PRINT again while printing'); poll_until_idle('then')
     p.run_ms(300)
     print('\n'.join(out)); sys.stdout.flush(); out.clear()
