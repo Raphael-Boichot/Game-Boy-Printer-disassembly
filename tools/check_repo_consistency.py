@@ -256,7 +256,7 @@ if SLOW:                                      # decode the .sal captures again a
     shutil.rmtree(tmpd)
 
 # ---------------------------------------------------------------- links in markdown files
-for md in ('README.md', 'Printer_protocol.md', 'src/README.md', 'symbols/README.md', 'emulator/README.md', 'sniffs/README.md', 'real_datalogs/README.md'):
+for md in ('README.md', 'Printer_protocol.md', 'src/README.md', 'symbols/README.md', 'emulator/README.md', 'sniffs/README.md', 'real_datalogs/README.md', 'hardware_tests/README.md'):
     txt = rd(md)
     base = os.path.dirname(os.path.join(ROOT, md))
     links = [l for l in re.findall(r'\]\(([^)#]+)\)', txt) if not re.match(r'https?:', l)]
