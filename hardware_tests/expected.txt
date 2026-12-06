@@ -1,0 +1,90 @@
+== test 1
+INQ bad checksum -> 81 00
+INQ -> 81 01
+INQ -> 81 00
+== test 2
+DATA black, bad checksum -> 81 00
+DATA light grey -> 81 01
+EMPTY -> 81 08
+PRINT -> 81 08
+then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+== test 3
+DATA light grey -> 81 00
+EMPTY -> 81 08
+PRINT bad checksum -> 81 08
+INQ after 1.1 s -> 81 04
+PRINT -> 81 04
+then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+INQ -> 81 04
+INIT -> 81 04
+INQ -> 81 00
+== test 4
+DATA -> 81 00
+INQ -> 81 00
+INQ -> 81 00
+DATA -> 81 00
+EMPTY -> 81 08
+INQ -> 81 04
+== test 5
+DATA -> 81 00
+PRINT (no EMPTY before) -> 81 18
+INQ 200 ms later -> 81 00
+INQ 1.2 s later -> 81 00
+== test 6
+DATA length 0x3FF -> 81 00
+INQ -> 81 00
+DATA length 0x400 -> 81 10
+INQ -> 81 10
+== test 7
+DATA 1 light grey -> 81 00
+DATA 2 light grey -> 81 08
+DATA 3 light grey -> 81 08
+DATA 4 light grey -> 81 08
+DATA 5 light grey -> 81 08
+DATA 6 light grey -> 81 08
+DATA 7 light grey -> 81 08
+DATA 8 light grey -> 81 08
+DATA 9 light grey -> 81 08
+DATA 10 black -> 81 08
+EMPTY -> 81 08
+PRINT -> 81 08
+then polls every 100 ms: 06 from 100 ms, 04 from 13200 ms
+== test 8
+DATA compressed black (10 bytes) -> 81 00
+DATA light grey -> 81 00
+EMPTY -> 81 08
+PRINT -> 81 08
+then polls every 100 ms: 06 from 100 ms, 04 from 6100 ms
+== test 9
+job polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+INQ after the job -> 81 04
+16 x 00 -> printer sent 00 FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+INQ -> 81 00
+== test 10
+PRINT -> 81 08
+16 x 00 while printing -> printer sent 00 FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+then polls every 50 ms: FF from 50 ms, 04 from 4450 ms
+== test 11
+PRINT 9 bands -> 81 08
+BREAK 1 s later -> 81 02
+INQ -> 81 06
+INQ -> 81 04
+INQ -> 81 04
+INQ 3 s later -> 81 00
+DATA -> 81 00
+INQ -> 81 00
+INIT -> 81 00
+INQ -> 81 00
+DATA -> 81 00
+INQ -> 81 00
+== test 12
+command 0x03 -> 81 00
+INQ -> 81 00
+DATA -> 81 00
+command 0x7F -> 81 08
+INQ -> 81 00
+== test 13
+INQ, 4 ms pause after byte 3 -> 81 00
+INQ -> 81 00
+INQ, 7 ms pause after byte 3 -> FF FF
+INQ -> 81 00

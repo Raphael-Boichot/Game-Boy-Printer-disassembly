@@ -43,6 +43,7 @@ The whole ROM drawn as Game Boy 2bpp tiles (16 bytes per tile, 32 tiles = 0x200 
 | [`tools/rom_map.py`](tools/rom_map.py) | Draws `rom_layout_map.png` from the ROM, the listing and `symbols/` |
 | [`tools/check_repo_consistency.py`](tools/check_repo_consistency.py) | Consistency check: quoted numbers, fresh generated files, links, builds (`--slow` re-runs the emulator checks) |
 | [`emulator/`](emulator/) | Emulator that runs this ROM on an emulated TMP87C840 and talks to it like a Game Boy; `claims.py` checks the protocol reference against the firmware (27 checks, all matching); `pandocs_check.py` runs the cases of the Pan Docs comparison |
+| [`hardware_tests/`](hardware_tests/) | An Arduino sketch that drives a real printer like a Game Boy, to check on hardware the statements that come from the code and the emulator, with the replies expected from the firmware (`hardware_tests/README.md`) |
 | [`sniffs/`](sniffs/) | Real Game Boy ↔ printer captures (the Arduino sniffer below, no timestamps) replayed through the firmware: every reply compared, the games' protocol variants (`Printer_protocol.md` section 15) |
 | [`real_datalogs/`](real_datalogs/) | The owner's logic-analyser captures (Saleae `.sal`, 24 MHz) of real Game Boys printing on a real printer, decoded and replayed through the firmware at the real time of every byte (`real_datalogs/README.md`, `Printer_protocol.md` section 16) |
 | [`tools/sal_read.py`](tools/sal_read.py) | Reads a Saleae Logic 2 `.sal` capture without the Saleae software (from the Game Boy Camera disassembly) |

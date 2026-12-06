@@ -1,0 +1,369 @@
+/*
+  Game Boy Printer hypothesis tester (Arduino as the Game Boy).
+  Derived from Raphaël Boichot's "Game Boy Printer standalone tester" (The-Arduino-SD-Game-Boy-Printer,
+  Research/Game_Boy_Printer_standalone_tester, 2025): same wiring, same double-speed bit timing.
+
+  Each test sends a packet sequence that checks one statement of Printer_protocol.md (section 17 and others)
+  and prints the printer's replies next to the replies the firmware gives in the emulator
+  (hardware_tests/expected.txt). Hook the logic analyser on CLOCK, SOUT (Arduino -> printer) and SIN
+  (printer -> Arduino) for the whole session; the Serial Monitor log (115200 baud) names every packet.
+
+  Wiring (as the original tester): pin 2 CLOCK, pin 3 Arduino -> printer, pin 4 printer -> Arduino, GND.
+  Use: open the Serial Monitor, type a test number and Enter. 99 runs tests 1 to 13 in a row.
+  Paper: tests 2, 3, 7, 8, 9, 10, 11 print one small job each; test 14 prints three 9-band jobs.
+*/
+
+const byte CLOCK_PIN = 2;
+const byte TX_PIN = 3;   // Arduino -> printer (the printer's SIN)
+const byte RX_PIN = 4;   // printer -> Arduino (the printer's SOUT)
+const byte LED_PIN = 13;
+const byte HALF_US = 30; // half a bit: about 61 us per bit with the pin overhead, the Game Boy's double speed
+
+// ------------------------------------------------------------------ link layer
+byte xfer(byte b) {  // one byte, MSB first; the bit is read on the rising edge, like a Game Boy
+  byte r = 0;
+  for (int8_t j = 7; j >= 0; j--) {
+    digitalWrite(CLOCK_PIN, LOW);
+    digitalWrite(TX_PIN, bitRead(b, j));
+    delayMicroseconds(HALF_US);
+    digitalWrite(CLOCK_PIN, HIGH);
+    bitWrite(r, j, digitalRead(RX_PIN));
+    delayMicroseconds(HALF_US);
+  }
+  return r;
+}
+
+// payload: kind 0 none, 1 = the pair (a, b) repeated, 2 = zeros, 3 = bytes in RAM
+struct Payload {
+  byte kind, a, b;
+  const byte *p;
+  word n;
+};
+const Payload NONE = { 0, 0, 0, 0, 0 };
+Payload fill(byte a, byte b, word n) { Payload x = { 1, a, b, 0, n }; return x; }
+Payload zeros(word n) { Payload x = { 2, 0, 0, 0, n }; return x; }
+Payload ram(const byte *p, word n) { Payload x = { 3, 0, 0, p, n }; return x; }
+const word BAND = 640;               // 2 tile rows of 20 tiles = one printed band
+#define LIGHT fill(0xFF, 0x00, BAND)  // colour 1 everywhere
+#define BLACK fill(0xFF, 0xFF, BAND)  // colour 3 everywhere
+
+byte pbyte(const Payload &pl, word i) {
+  if (pl.kind == 1) return (i & 1) ? pl.b : pl.a;
+  if (pl.kind == 3) return pl.p[i];
+  return 0;
+}
+
+struct Reply { byte r1, r2; };
+// Options of one packet
+bool optBad = false;        // send a wrong checksum (both bytes XOR 0x01)
+int optPauseAt = -1;        // pause before byte number optPauseAt (0 = the 0x88)
+word optPauseMs = 0;
+word optGapUs = 0;          // extra silence before the first reply byte
+
+Reply packet(byte cmd, byte comp, const Payload &pl) {
+  word n = pl.n;
+  word sum = cmd + comp + (n & 0xFF) + (n >> 8);
+  for (word i = 0; i < n; i++) sum += pbyte(pl, i);
+  if (optBad) sum ^= 0x0101;
+  byte head[6] = { 0x88, 0x33, cmd, comp, (byte)(n & 0xFF), (byte)(n >> 8) };
+  word total = 6 + n + 4;
+  Reply r;
+  for (word i = 0; i < total; i++) {
+    if ((int)i == optPauseAt) delay(optPauseMs);
+    byte b;
+    if (i < 6) b = head[i];
+    else if (i < 6 + n) b = pbyte(pl, i - 6);
+    else if (i == 6 + n) b = sum & 0xFF;
+    else if (i == 7 + n) b = sum >> 8;
+    else b = 0;
+    if (i == 7 + n) {  // checksum high byte, the gap and the first reply byte without any interrupt
+      noInterrupts();
+      xfer(b);
+      if (optGapUs) delayMicroseconds(optGapUs);
+      r.r1 = xfer(0);
+      interrupts();
+      i++;
+      continue;
+    }
+    noInterrupts();
+    byte got = xfer(b);
+    interrupts();
+    if (i == 9 + n) r.r2 = got;
+  }
+  optBad = false; optPauseAt = -1; optGapUs = 0;
+  digitalWrite(LED_PIN, HIGH); delay(5); digitalWrite(LED_PIN, LOW);  // 5 ms after every packet, as the tester always did
+  return r;
+}
+
+// ------------------------------------------------------------------ reporting
+unsigned long t0;
+int nPass = 0, nFail = 0;
+void hex2(byte b) { if (b < 0x10) Serial.print('0'); Serial.print(b, HEX); }
+
+// label, the reply, and the expected reply (-1: just print it)
+Reply show(const __FlashStringHelper *label, Reply r, long expect) {
+  Serial.print(F("  ")); Serial.print(millis() - t0); Serial.print(F(" ms  ")); Serial.print(label);
+  Serial.print(F(" -> ")); hex2(r.r1); Serial.print(' '); hex2(r.r2);
+  if (expect >= 0) {
+    bool ok = (r.r1 == (expect >> 8)) && (r.r2 == (expect & 0xFF));
+    Serial.print(F("   expected ")); hex2(expect >> 8); Serial.print(' '); hex2(expect & 0xFF);
+    Serial.print(ok ? F("   PASS") : F("   FAIL"));
+    if (ok) nPass++; else nFail++;
+  }
+  Serial.println();
+  return r;
+}
+#define P(cmd, comp, pl, label, expect) show(F(label), packet(cmd, comp, pl), expect)
+#define INQ(label, expect) P(0x0F, 0, NONE, label, expect)
+
+void prep() { packet(0x01, 0, NONE); delay(100); }  // Init, reply not checked, then 100 ms
+
+const byte PRINT_ARGS[4] = { 1, 0x13, 0xE4, 0x40 };  // 1 sheet, margins 1 before / 3 after, palette E4, exposure 40
+#define PRINT_PL ram(PRINT_ARGS, 4)
+
+// status polls every `every` ms until not busy (and at least 300 ms); prints every change of the reply
+void pollUntilIdle(word every) {
+  unsigned long start = millis();
+  long last = -1;
+  while (millis() - start < 60000UL) {
+    delay(every);
+    Reply r = packet(0x0F, 0, NONE);
+    long v = ((long)r.r1 << 8) | r.r2;
+    if (v != last) {
+      Serial.print(F("    poll at ")); Serial.print(millis() - start); Serial.print(F(" ms: "));
+      hex2(r.r1); Serial.print(' '); hex2(r.r2); Serial.println();
+      last = v;
+    }
+    if (r.r1 == 0x81 && !(r.r2 & 0x02) && millis() - start > 300) break;
+  }
+}
+
+void rawZeros(const __FlashStringHelper *label, byte count) {
+  Serial.print(F("  ")); Serial.print(label); Serial.print(F(" -> printer sent"));
+  byte got[32];
+  for (byte i = 0; i < count; i++) { noInterrupts(); got[i] = xfer(0); interrupts(); }
+  for (byte i = 0; i < count; i++) { Serial.print(' '); hex2(got[i]); }
+  Serial.println();
+  delay(5);
+}
+
+// ------------------------------------------------------------------ the tests
+// The expected values come from hardware_tests/expected.txt (the firmware in the emulator).
+void test(int k) {
+  t0 = millis();
+  Serial.println(); Serial.print(F("== test ")); Serial.println(k);
+  switch (k) {
+    case 0: {  // power-on: answered FF FF during the start-up homing (about 2.7 s)
+      Serial.println(F("  Switch the printer ON now (best: a 4th analyser channel on the printer's power). Polling every 50 ms for 10 s."));
+      long last = -1; unsigned long s = millis();
+      while (millis() - s < 10000UL) {
+        Reply r = packet(0x0F, 0, NONE);
+        long v = ((long)r.r1 << 8) | r.r2;
+        if (v != last) { Serial.print(F("    ")); Serial.print(millis() - s); Serial.print(F(" ms: ")); hex2(r.r1); Serial.print(' '); hex2(r.r2); Serial.println(); last = v; }
+        delay(45);
+      }
+      break;
+    }
+    case 1:  // checksum flag: reported in the reply to the NEXT packet (Printer_protocol.md section 4, section 17 row 11)
+      prep();
+      optBad = true; INQ("INQ with a bad checksum", 0x8100);
+      INQ("INQ", 0x8101);
+      INQ("INQ", 0x8100);
+      break;
+    case 2:  // a data packet with a bad checksum is rolled back: only the light grey band prints
+      prep();
+      optBad = true; P(0x04, 0, BLACK, "DATA black, bad checksum", 0x8100);
+      P(0x04, 0, LIGHT, "DATA light grey", 0x8101);
+      P(0x04, 0, NONE, "EMPTY", 0x8108);
+      P(0x02, 0, PRINT_PL, "PRINT", 0x8108);
+      pollUntilIdle(100);
+      Serial.println(F("  Paper: ONE light grey band, no black band."));
+      break;
+    case 3:  // a Print with a bad checksum does nothing; the reply to Init after a job shows 0x04
+      prep();
+      P(0x04, 0, LIGHT, "DATA light grey", 0x8100);
+      P(0x04, 0, NONE, "EMPTY", 0x8108);
+      optBad = true; P(0x02, 0, PRINT_PL, "PRINT with a bad checksum", 0x8108);
+      for (byte i = 0; i < 10; i++) { delay(100); packet(0x0F, 0, NONE); }
+      INQ("INQ 1.1 s later (no print)", 0x8104);
+      P(0x02, 0, PRINT_PL, "PRINT", 0x8104);
+      pollUntilIdle(100);
+      INQ("INQ", 0x8104);
+      P(0x01, 0, NONE, "INIT", 0x8104);
+      INQ("INQ", 0x8100);
+      Serial.println(F("  Paper: nothing during the first second, then ONE light grey band."));
+      break;
+    case 4:  // a status poll clears "unprocessed data" (0x08) before its own reply
+      prep();
+      P(0x04, 0, LIGHT, "DATA", 0x8100);
+      INQ("INQ", 0x8100);
+      INQ("INQ", 0x8100);
+      P(0x04, 0, LIGHT, "DATA", 0x8100);
+      P(0x04, 0, NONE, "EMPTY", 0x8108);
+      INQ("INQ", 0x8104);
+      prep();
+      break;
+    case 5:  // Print without the empty data packet: packet error in its reply, no print
+      prep();
+      P(0x04, 0, LIGHT, "DATA", 0x8100);
+      P(0x02, 0, PRINT_PL, "PRINT (no EMPTY before it)", 0x8118);
+      delay(200); INQ("INQ 200 ms later", 0x8100);
+      delay(1000); INQ("INQ 1.2 s later", 0x8100);
+      Serial.println(F("  Paper: nothing."));
+      break;
+    case 6:  // data length: 0x3FF accepted, 0x400 is a packet error
+      prep();
+      P(0x04, 0, zeros(0x3FF), "DATA length 0x3FF", 0x8100);
+      INQ("INQ", 0x8100);
+      prep();
+      P(0x04, 0, zeros(0x400), "DATA length 0x400", 0x8110);
+      INQ("INQ", 0x8110);
+      prep();
+      break;
+    case 7: {  // memory: 9 bands; the 10th (black) is acknowledged and not printed
+      prep();
+      for (byte i = 0; i < 9; i++) P(0x04, 0, LIGHT, "DATA light grey", i ? 0x8108 : 0x8100);
+      P(0x04, 0, BLACK, "DATA 10, black", 0x8108);
+      P(0x04, 0, NONE, "EMPTY", 0x8108);
+      P(0x02, 0, PRINT_PL, "PRINT", 0x8108);
+      pollUntilIdle(100);
+      Serial.println(F("  Paper: NINE light grey bands, no black band."));
+      break;
+    }
+    case 8: {  // compression: c >= 0x80 repeats the next byte (c & 0x7F) + 2 times; FE FF x 5 = 640 x FF
+      static const byte rle[10] = { 0xFE, 0xFF, 0xFE, 0xFF, 0xFE, 0xFF, 0xFE, 0xFF, 0xFE, 0xFF };
+      prep();
+      P(0x04, 1, ram(rle, 10), "DATA compressed black (10 bytes)", 0x8100);
+      P(0x04, 0, LIGHT, "DATA light grey", 0x8100);
+      P(0x04, 0, NONE, "EMPTY", 0x8108);
+      P(0x02, 0, PRINT_PL, "PRINT", 0x8108);
+      pollUntilIdle(100);
+      Serial.println(F("  Paper: one BLACK band, then one light grey band."));
+      break;
+    }
+    case 9:  // 16 zero bytes after a job: a bad sync byte, the printer posts an Init
+      prep();
+      P(0x04, 0, LIGHT, "DATA", 0x8100); P(0x04, 0, NONE, "EMPTY", 0x8108); P(0x02, 0, PRINT_PL, "PRINT", 0x8108);
+      pollUntilIdle(100);
+      INQ("INQ after the job", 0x8104);
+      rawZeros(F("16 x 00"), 16);
+      delay(20);
+      INQ("INQ", 0x8100);
+      break;
+    case 10:  // 16 zero bytes while printing: every poll answered FF FF until the job ends
+      prep();
+      P(0x04, 0, LIGHT, "DATA", 0x8100); P(0x04, 0, NONE, "EMPTY", 0x8108); P(0x02, 0, PRINT_PL, "PRINT", 0x8108);
+      delay(200);
+      rawZeros(F("16 x 00 while printing"), 16);
+      pollUntilIdle(50);
+      Serial.println(F("  Expected: FF FF at every poll until the job ends, then 81 04."));
+      break;
+    case 11:  // Break during a print, then data refused until Init
+      prep();
+      for (byte i = 0; i < 9; i++) packet(0x04, 0, LIGHT);
+      packet(0x04, 0, NONE);
+      P(0x02, 0, PRINT_PL, "PRINT 9 bands", 0x8108);
+      delay(1000);
+      P(0x08, 0, NONE, "BREAK 1 s later", 0x8102);
+      delay(100); INQ("INQ", 0x8106);
+      delay(100); INQ("INQ", 0x8104);
+      delay(100); INQ("INQ", 0x8104);
+      delay(3000);
+      INQ("INQ 3 s later", 0x8100);
+      P(0x04, 0, LIGHT, "DATA", 0x8100);
+      INQ("INQ", 0x8100);
+      P(0x01, 0, NONE, "INIT", 0x8100);
+      INQ("INQ", 0x8100);
+      P(0x04, 0, LIGHT, "DATA", 0x8100);
+      INQ("INQ", 0x8100);
+      prep();
+      Serial.println(F("  Paper: the print stops after about 1 s, well before 9 bands."));
+      break;
+    case 12:  // unknown commands: acknowledged, nothing happens
+      prep();
+      P(0x03, 0, NONE, "command 0x03", 0x8100);
+      INQ("INQ", 0x8100);
+      P(0x04, 0, LIGHT, "DATA", 0x8100);
+      P(0x7F, 0, NONE, "command 0x7F", 0x8108);
+      INQ("INQ", 0x8100);
+      prep();
+      break;
+    case 13:  // the 5.12 ms timeout between two bytes of a packet
+      prep();
+      optPauseAt = 3; optPauseMs = 4; INQ("INQ, 4 ms pause after byte 3", 0x8100);
+      INQ("INQ", 0x8100);
+      optPauseAt = 3; optPauseMs = 7; INQ("INQ, 7 ms pause after byte 3", 0xFFFF);
+      INQ("INQ", 0x8100);
+      INQ("INQ", 0x8100);
+      break;
+    case 14: {  // reply timing at double speed (Hamster Club): silence before the first reply byte
+      const word gaps[6] = { 0, 15, 30, 45, 60, 90 };
+      word polls[2][6], broken[2][6];
+      for (byte g = 0; g < 6; g++) { polls[0][g] = polls[1][g] = broken[0][g] = broken[1][g] = 0; }
+      prep();
+      for (byte rep = 0; rep < 50; rep++)  // idle
+        for (byte g = 0; g < 6; g++) {
+          optGapUs = gaps[g]; Reply r = packet(0x0F, 0, NONE); delay(25);
+          polls[0][g]++; if (r.r1 != 0x81) broken[0][g]++;
+        }
+      for (byte job = 0; job < 3; job++) {  // printing: three 9-band jobs
+        prep();
+        for (byte i = 0; i < 9; i++) packet(0x04, 0, LIGHT);
+        packet(0x04, 0, NONE); packet(0x02, 0, PRINT_PL);
+        delay(100);
+        unsigned long s = millis(); byte g = 0;
+        while (millis() - s < 30000UL) {
+          optGapUs = gaps[g]; Reply r = packet(0x0F, 0, NONE); delay(25);
+          if (r.r1 == 0x81 && !(r.r2 & 0x02)) break;  // job over
+          polls[1][g]++;
+          if (r.r1 != 0x81) {
+            broken[1][g]++;
+            Serial.print(F("  broken reply, gap ")); Serial.print(gaps[g]); Serial.print(F(" us: ")); hex2(r.r1); Serial.print(' '); hex2(r.r2); Serial.println();
+          }
+          g = (g + 1) % 6;
+        }
+      }
+      Serial.println(F("  gap (us)   idle: polls broken   printing: polls broken"));
+      for (byte g = 0; g < 6; g++) {
+        Serial.print(F("  ")); Serial.print(gaps[g]); Serial.print(F("\t\t")); Serial.print(polls[0][g]); Serial.print('\t'); Serial.print(broken[0][g]);
+        Serial.print(F("\t\t")); Serial.print(polls[1][g]); Serial.print('\t'); Serial.println(broken[1][g]);
+      }
+      Serial.println(F("  Expected (Printer_protocol.md section 16): no broken reply while idle; while printing, broken replies only at the short gaps."));
+      break;
+    }
+    default:
+      Serial.println(F("  no such test"));
+  }
+}
+
+void menu() {
+  Serial.println();
+  Serial.println(F("Tests: 0 power-on | 1 checksum lag | 2 bad DATA checksum | 3 bad PRINT checksum, Init after a job | 4 poll clears 0x08"));
+  Serial.println(F("       5 PRINT without EMPTY | 6 length 0x3FF / 0x400 | 7 ten bands | 8 compression | 9 zeros after a job"));
+  Serial.println(F("       10 zeros while printing | 11 BREAK | 12 unknown commands | 13 byte timeout | 14 reply timing (3 jobs)"));
+  Serial.println(F("       99 = tests 1 to 13. Type a number and Enter."));
+}
+
+void setup() {
+  pinMode(LED_PIN, OUTPUT);
+  pinMode(CLOCK_PIN, OUTPUT);
+  pinMode(TX_PIN, OUTPUT);
+  pinMode(RX_PIN, INPUT_PULLUP);
+  digitalWrite(CLOCK_PIN, HIGH);
+  digitalWrite(TX_PIN, LOW);
+  Serial.begin(115200);
+  while (!Serial);
+  Serial.println(F("Game Boy Printer hypothesis tester"));
+  menu();
+}
+
+void loop() {
+  if (!Serial.available()) return;
+  long k = Serial.parseInt();
+  while (Serial.available()) Serial.read();
+  nPass = nFail = 0;
+  if (k == 99) for (int i = 1; i <= 13; i++) { test(i); delay(500); }
+  else test(k);
+  Serial.println(); Serial.print(F("PASS ")); Serial.print(nPass); Serial.print(F("  FAIL ")); Serial.println(nFail);
+  menu();
+}

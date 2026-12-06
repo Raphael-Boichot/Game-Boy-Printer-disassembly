@@ -1,0 +1,25 @@
+# Hardware tests
+
+`printer_tester/printer_tester.ino` drives a real Game Boy Printer from an Arduino, standing in for the Game Boy. It is derived from the owner's standalone tester (The-Arduino-SD-Game-Boy-Printer, `Research/Game_Boy_Printer_standalone_tester`), with the same wiring and the same double-speed bit timing. Each test checks statements of `Printer_protocol.md` that come from the code and the emulator but have not been seen on a real printer. The sketch prints the printer's replies next to the replies the firmware gives in the emulator (`expected.txt`, written by `expected.py`), with PASS or FAIL.
+
+| Test | What it checks | Where it is stated |
+|---|---|---|
+| 0 | Every packet answered `FF FF` until the start-up homing ends | section 9, section 17 row 2 |
+| 1 | The checksum-error bit shows in the reply to the next packet | section 4, section 17 row 11 |
+| 2 | A data packet with a bad checksum is rolled back (on paper: no black band) | sections 4 and 7 |
+| 3 | A Print with a bad checksum does nothing; Init's reply after a job shows 0x04 | sections 4 and 5, section 17 row 4 |
+| 4 | A status poll clears "unprocessed data" before its own reply | section 6, section 17 rows 7–9 |
+| 5 | Print without the empty data packet: packet error, no print | section 17 row 6 |
+| 6 | A data packet of 0x3FF bytes is accepted, 0x400 is a packet error | section 7, section 17 row 5 |
+| 7 | Nine bands at most: the tenth (black) is acknowledged and not printed | section 7, section 17 rows 1 and 13 |
+| 8 | Compression: `FE FF` repeated gives a black band | section 7, section 17 row 18 |
+| 9 | Sixteen `00` bytes after a job: a bad sync byte, the printer posts an Init | section 9, section 17 row 15 |
+| 10 | Sixteen `00` bytes while printing: polls answered `FF FF` until the job ends | section 9, section 17 row 15 |
+| 11 | Break during a print | section 5, section 17 row 10 |
+| 12 | Unknown commands are acknowledged and do nothing | section 5, section 17 row 10 |
+| 13 | The 5.12 ms timeout between two bytes of a packet | section 3, section 17 row 17 |
+| 14 | Reply timing at double speed while printing (Hamster Club): broken replies against the silence before the first reply byte | section 16 |
+
+Use: wire as the original tester (pin 2 CLOCK, pin 3 Arduino → printer, pin 4 printer → Arduino, GND), open the Serial Monitor at 115200 baud, type a test number and Enter (99 runs tests 1 to 13). Record the link with the logic analyser for the whole session (CLOCK, SOUT, SIN; for test 0 a fourth channel on the printer's power helps) and keep the Serial Monitor log. Tests 2, 3, 7, 8, 9, 10 and 11 print a short job each, and test 14 prints three 9-band jobs.
+
+The bit timing is set by `HALF_US` (30 µs, about 61 µs per bit with the Arduino's pin overhead); the analyser gives the real timing. A byte's eight bits are sent with interrupts off. The expectations assume a byte every 0.6 ms (`python3 expected.py > expected.txt`, a few minutes).
