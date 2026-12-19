@@ -33,7 +33,7 @@ print('| Capture | Link | Packets | Identical | Printer serial errors | Other di
 print('\n'.join(rows))
 print('\n### Prints: busy time in the emulator and the busy replies of the capture\n')
 print('The captures have no timestamps. Only the Game Boy Camera code (also in the Hello Kitty Pocket Camera) has a known poll period, '
-      'about 103.6 ms (camera disassembly docs 17.10), so only its prints give a timing check: emulated busy time / busy polls. '
+      '100.5 ms (the owner\'s real-time capture, Printer_protocol.md section 16; camera disassembly docs 17.11), so only its prints give a timing check: emulated busy time / busy polls. '
       'Other games may poll at any rate and pause within a print; for them the count of busy replies is only an order of events.\n')
 print('| Capture | PRINT packet | Copies, margins, palette, exposure | Busy in the emulator | Busy replies in the capture | Emulated busy / busy polls (Camera code only) |\n|---|---|---|---|---|---|')
 for name, p in prints:
