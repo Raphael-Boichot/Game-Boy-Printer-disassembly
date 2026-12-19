@@ -152,7 +152,18 @@ mm = re.search(r'(\d+) cases needed (\d+) to (\d+) ms of silence', rr)
 need('sniff-reset', proto, r'in (\d+) places the real printer dropped 0x04 with no Init\. In the firmware only the idle reset does that, after (\d+) to (\d+) ms', mm.groups() if mm else ('?',))
 cam = re.search(r'self\.cam_period = (\d+)', rd('emulator/gbprinter_emu.py')).group(1)
 need('cam-emu-readme', rd('emulator/README.md'), r'`cam_period` \((\d+)\) encoder pulses', (cam,))
-need('cam-proto', proto, r'the emulator now uses \*\*(\d+) pulses \(([\d.]+) s per revolution', (cam, '%.2f' % (int(cam) * 0.004)))
+# the emulator's mechanism is the one measured on the owner's printer (hardware_tests/results/mechanism.md)
+mech = rd('hardware_tests/results/mechanism.md'); emu_src = rd('emulator/gbprinter_emu.py')
+mt = re.search(r'per cam turn \(between two rising edges of the cam sensor, inside a job\): (\d+) \(', mech)
+mw = re.search(r"in the cam sensor's high window: (\d+) \(", mech)
+me = re.search(r'Encoder period while the motor runs: median ([\d.]+) ms .*?; per job, ([\d.]+) to ([\d.]+) ms', mech)
+enc = re.search(r'self\.enc_period_ms = ([\d.]+)', emu_src).group(1); chigh = re.search(r'self\.cam_high = (\d+)', emu_src).group(1)
+res('mech-emu', bool(mt and mw and me) and (mt.group(1), mw.group(1), '%.2f' % float(me.group(1))) == (cam, chigh, '%.2f' % float(enc)),
+    "emulator cam_period / cam_high / enc_period_ms %s / %s / %s against mechanism.md %s" % (cam, chigh, enc, (mt.group(1), mw.group(1), me.group(1)) if mt and mw and me else '?'))
+need('mech-emu-readme', rd('emulator/README.md'), r'an encoder pulse every ([\d.]+) ms \(median; ([\d.]+)–([\d.]+) ms per job', ('%.2f' % float(enc), me.group(2), me.group(3)) if me else ('?',))
+need('mech-proto', proto, r'one cam turn is (\d+) encoder pulses \(the first turn from rest \d+\), the cam sensor is active for (\d+) of them, an encoder pulse takes ([\d.]+) ms \(median; ([\d.]+)–([\d.]+) ms per job\)',
+     (cam, chigh, '%.2f' % float(enc), me.group(2), me.group(3)) if me else ('?',))
+need('cam-proto', proto, r'the emulator uses the measured \*\*(\d+) pulses', (cam,))
 
 # ---------------------------------------------------------------- real-time captures (real_datalogs/), section 16
 rep = rd('real_datalogs/decoded/report.md')

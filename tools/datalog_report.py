@@ -81,9 +81,9 @@ L += ['', '## Length of a job', '',
       '%d of the %d jobs have an end bracketed by two polls at most 150 ms apart. Each lasts a fixed delay plus (bands + margin units) cam revolutions: '
       'fixed delay %.3f s, revolution %.3f to %.3f s depending on the session, residuals %.0f ms RMS, %.0f ms at most.' % (
           len(pol), nprint, x[0], min(revs), max(revs), np.sqrt(np.mean(e * e)) * 1e3, np.abs(e).max() * 1e3), '',
-      '| Session | Revolution | Encoder period at 280 pulses per turn | Jobs | Revolutions per job | RMS residual |', '|---|---|---|---|---|---|']
+      '| Session | Revolution | Encoder period at 288 pulses per turn | Jobs | Revolutions per job | RMS residual |', '|---|---|---|---|---|---|']
 for r in fit:
-    L.append('| %s | %s s | %s ms | %s | %s | %s ms |' % (r['capture'], r['revolution_s'], r['encoder_ms_at_280'], r['jobs'], r['revolutions_per_job'], r['rms_residual_ms']))
+    L.append('| %s | %s s | %s ms | %s | %s | %s ms |' % (r['capture'], r['revolution_s'], r['encoder_ms_at_288'], r['jobs'], r['revolutions_per_job'], r['rms_residual_ms']))
 # ---------------------------------------------------------------- idle reset, busy delay, waits, line errors
 keep, drop, nbusy, busy, waits, err = [], [], [], [], {}, {}
 for f in sorted(glob.glob(os.path.join(dec, '*_packets.csv'))):

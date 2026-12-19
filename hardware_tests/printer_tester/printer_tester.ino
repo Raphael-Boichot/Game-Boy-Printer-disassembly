@@ -168,7 +168,7 @@ void test(int k) {
   t0 = millis();
   Serial.println(); Serial.print(F("== test ")); Serial.println(k);
   switch (k) {
-    case 0: {  // power-on: answered FF FF during the start-up homing (about 2.7 s); waits for the printer
+    case 0: {  // power-on: answered FF FF during the start-up homing (about 1.65 s in the emulator); waits for the printer
       long last = -1; unsigned long s = millis(), good = 0;
       while (true) {
         Reply r = packet(0x0F, 0, NONE);

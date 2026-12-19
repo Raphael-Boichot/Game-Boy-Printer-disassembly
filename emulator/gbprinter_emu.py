@@ -52,14 +52,14 @@ class Printer:
         self.temp_adc, self.batt_adc = temp_adc, batt_adc
         self.button = button              # True = front button held (P2.0 low)
         self.sensor_p51 = 1               # value read on P5.1 (INT4 pin; mechanism sensor, meaning unknown)
-        self.enc_period_ms = 4.0          # encoder pulse period while the motor runs (INT3); 4 ms = one strobe burst, measured on a real printer by Furrtek
+        self.enc_period_ms = 3.92         # encoder pulse period while the motor runs (INT3): 3.92 ms (median of 40,358 pulses; 3.89-3.97 per job), measured on the owner's printer from 6 to 9 V (hardware_tests/results/mechanism.md); Furrtek's scope gave 4 ms
         self.enc_next = None
         self.enc_pulses = 0
         self.motor_log = []               # (cycle, on/off)
         self.jam = False                  # True = encoder pulses stop even with the motor on
-        self.cam_period = 280             # encoder pulses per revolution of the cam/home sensor (P5.1, INT4): 1.12 s, fitted to the busy polls of real prints (sniffs/)
-        self.cam_high = 8                 # pulses per revolution with the sensor active (P5.1 = 1)
-        self.cam_pos = 7
+        self.cam_period = 288             # encoder pulses per revolution of the cam/home sensor (P5.1, INT4): measured on the owner's printer, one turn per 288-pulse band
+        self.cam_high = 15                # pulses per revolution with the sensor active (P5.1 = 1): measured, 15 (sometimes 16)
+        self.cam_pos = 3                  # at rest the cam sits 3 pulses into its active window (the first turn from rest is 285 pulses, measured)
         self.adc_ch = 0
         # port output latches
         self.port = [0] * 8

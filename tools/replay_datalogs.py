@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Replay the decoded real sessions (tools/real_datalogs.py) through the firmware, at the real time of every byte.
 
-  tools/replay_datalogs.py DECODED_DIR NAME OUT.json [--enc-ms 4.0] [--cam 280]
+  tools/replay_datalogs.py DECODED_DIR NAME OUT.json [--enc-ms 3.92] [--cam 288]
 
 The emulated printer (emulator/gbprinter_emu.py) boots for 3 s (power-on homing done); then every Game Boy byte of the
 capture is clocked in at its real end time (start of its first bit + 8 bit periods), shifted so that the first byte comes

@@ -3,15 +3,15 @@
 
   tools/datalog_replay_all.py DECODED_DIR MECH_FIT.csv OUT_DIR
 
-Each session uses the encoder period fitted to its own polled job ends (tools/datalog_mech_fit.py, 280 pulses per cam
-turn); a session with no polled job end keeps the emulator's 4.00 ms. Results already in OUT_DIR are kept (resume).
+Each session uses the encoder period fitted to its own polled job ends (tools/datalog_mech_fit.py, 288 pulses per cam
+turn); a session with no polled job end keeps the emulator's 3.92 ms. Results already in OUT_DIR are kept (resume).
 """
 import csv, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 dec, fit, out = sys.argv[1:4]
 os.makedirs(out, exist_ok=True)
-enc = {r['capture']: r['encoder_ms_at_280'] for r in csv.DictReader(open(fit))}
+enc = {r['capture']: r['encoder_ms_at_288'] for r in csv.DictReader(open(fit))}
 names = sorted(f[:-10] for f in os.listdir(dec) if f.endswith('_bytes.npz'))
 
 

@@ -21,46 +21,46 @@ Every Game Boy byte clocked into the emulated printer at its real time; every pr
 
 | Session | Encoder period | Bytes | Differ | Packets with a difference |
 |---|---|---|---|---|
-| 1942 | 4.000 ms | 6,194 | 1 | 1 |
-| Alice_in_wonderlands | 4.000 ms | 6,688 | 0 | 0 |
-| Asteroids | 4.000 ms | 43,382 | 645 | 2 |
-| Dejiko_no_Mahjong | 3.933 ms | 78,774 | 4 | 4 |
-| Densha_de_go_2 | 3.944 ms | 11,768 | 0 | 0 |
-| Game_Boy_Camera_print_sessions | 4.027 ms | 48,482 | 3 | 3 |
-| Hamster_Club | 3.998 ms | 38,426 | 331 | 297 |
-| Hello_Kitty_no_magical_museum | 4.000 ms | 20,184 | 0 | 0 |
-| Links_awakening_DX | 3.991 ms | 22,052 | 12 | 9 |
-| Love_hina_pocket | 3.940 ms | 22,322 | 0 | 0 |
-| Mary_kate_ashley_pocket_planner | 4.084 ms | 31,356 | 0 | 0 |
-| McDonalds_Monogatari | 4.000 ms | 11,124 | 1 | 1 |
-| Nakayoshi_Cooking_series_5 | 3.883 ms | 18,330 | 4 | 3 |
-| Pokelmon_crystal | 3.932 ms | 31,984 | 1 | 1 |
-| Pokemon_TCG | 3.949 ms | 33,814 | 3 | 3 |
-| Pokemon_picross | 3.953 ms | 14,648 | 0 | 0 |
-| Pokemon_pinball | 3.953 ms | 14,678 | 1 | 1 |
-| Super_Mario_Bros_Deluxe | 3.925 ms | 92,890 | 21 | 17 |
-| Tales_of_Phantasia | 3.994 ms | 18,329 | 1 | 1 |
+| 1942 | 3.920 ms | 6,194 | 1 | 1 |
+| Alice_in_wonderlands | 3.920 ms | 6,688 | 0 | 0 |
+| Asteroids | 3.920 ms | 43,382 | 645 | 2 |
+| Dejiko_no_Mahjong | 3.824 ms | 78,774 | 4 | 4 |
+| Densha_de_go_2 | 3.835 ms | 11,768 | 0 | 0 |
+| Game_Boy_Camera_print_sessions | 3.915 ms | 48,482 | 3 | 3 |
+| Hamster_Club | 3.887 ms | 38,426 | 331 | 297 |
+| Hello_Kitty_no_magical_museum | 3.920 ms | 20,184 | 0 | 0 |
+| Links_awakening_DX | 3.880 ms | 22,052 | 12 | 9 |
+| Love_hina_pocket | 3.831 ms | 22,322 | 0 | 0 |
+| Mary_kate_ashley_pocket_planner | 3.971 ms | 31,356 | 0 | 0 |
+| McDonalds_Monogatari | 3.920 ms | 11,124 | 1 | 1 |
+| Nakayoshi_Cooking_series_5 | 3.775 ms | 18,330 | 4 | 3 |
+| Pokelmon_crystal | 3.822 ms | 31,984 | 1 | 1 |
+| Pokemon_TCG | 3.839 ms | 33,814 | 3 | 3 |
+| Pokemon_picross | 3.844 ms | 14,648 | 0 | 0 |
+| Pokemon_pinball | 3.843 ms | 14,678 | 1 | 1 |
+| Super_Mario_Bros_Deluxe | 3.816 ms | 92,890 | 21 | 17 |
+| Tales_of_Phantasia | 3.883 ms | 18,329 | 1 | 1 |
 
 ## Length of a job
 
 114 of the 152 jobs have an end bracketed by two polls at most 150 ms apart. Each lasts a fixed delay plus (bands + margin units) cam revolutions: fixed delay 0.039 s, revolution 1.087 to 1.144 s depending on the session, residuals 28 ms RMS, 72 ms at most.
 
-| Session | Revolution | Encoder period at 280 pulses per turn | Jobs | Revolutions per job | RMS residual |
+| Session | Revolution | Encoder period at 288 pulses per turn | Jobs | Revolutions per job | RMS residual |
 |---|---|---|---|---|---|
-| Dejiko_no_Mahjong | 1.1012 s | 3.933 ms | 6 | 10 12 | 25 ms |
-| Densha_de_go_2 | 1.1044 s | 3.944 ms | 2 | 11 | 0 ms |
-| Game_Boy_Camera_print_sessions | 1.1276 s | 4.027 ms | 8 | 4 5 7 12 13 | 46 ms |
-| Hamster_Club | 1.1194 s | 3.998 ms | 4 | 13 | 25 ms |
-| Links_awakening_DX | 1.1174 s | 3.991 ms | 3 | 13 | 47 ms |
-| Love_hina_pocket | 1.1032 s | 3.940 ms | 3 | 13 | 0 ms |
-| Mary_kate_ashley_pocket_planner | 1.1436 s | 4.084 ms | 39 | 1 | 0 ms |
-| Nakayoshi_Cooking_series_5 | 1.0872 s | 3.883 ms | 9 | 1 | 0 ms |
-| Pokelmon_crystal | 1.1009 s | 3.932 ms | 6 | 7 9 | 33 ms |
-| Pokemon_TCG | 1.1057 s | 3.949 ms | 9 | 3 6 9 10 | 15 ms |
-| Pokemon_picross | 1.1070 s | 3.953 ms | 2 | 13 | 0 ms |
-| Pokemon_pinball | 1.1068 s | 3.953 ms | 2 | 13 | 0 ms |
-| Super_Mario_Bros_Deluxe | 1.0990 s | 3.925 ms | 15 | 5 6 7 9 10 13 | 53 ms |
-| Tales_of_Phantasia | 1.1182 s | 3.994 ms | 6 | 5 9 | 34 ms |
+| Dejiko_no_Mahjong | 1.1012 s | 3.824 ms | 6 | 10 12 | 25 ms |
+| Densha_de_go_2 | 1.1044 s | 3.835 ms | 2 | 11 | 0 ms |
+| Game_Boy_Camera_print_sessions | 1.1276 s | 3.915 ms | 8 | 4 5 7 12 13 | 46 ms |
+| Hamster_Club | 1.1194 s | 3.887 ms | 4 | 13 | 25 ms |
+| Links_awakening_DX | 1.1174 s | 3.880 ms | 3 | 13 | 47 ms |
+| Love_hina_pocket | 1.1032 s | 3.831 ms | 3 | 13 | 0 ms |
+| Mary_kate_ashley_pocket_planner | 1.1436 s | 3.971 ms | 39 | 1 | 0 ms |
+| Nakayoshi_Cooking_series_5 | 1.0872 s | 3.775 ms | 9 | 1 | 0 ms |
+| Pokelmon_crystal | 1.1009 s | 3.822 ms | 6 | 7 9 | 33 ms |
+| Pokemon_TCG | 1.1057 s | 3.839 ms | 9 | 3 6 9 10 | 15 ms |
+| Pokemon_picross | 1.1070 s | 3.844 ms | 2 | 13 | 0 ms |
+| Pokemon_pinball | 1.1068 s | 3.843 ms | 2 | 13 | 0 ms |
+| Super_Mario_Bros_Deluxe | 1.0990 s | 3.816 ms | 15 | 5 6 7 9 10 13 | 53 ms |
+| Tales_of_Phantasia | 1.1182 s | 3.883 ms | 6 | 5 9 | 34 ms |
 
 ## Timing rules of the firmware on the real printers
 
