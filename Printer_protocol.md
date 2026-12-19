@@ -362,7 +362,7 @@ Every received byte reloads the timer, so a Game Boy that keeps polling with sta
 
 | | Cold boot idle | Print-finished idle |
 |---|---|---|
-| Starts | after the start-up homing, about 1.65 s after power-on in the emulator (before that every packet is answered 0xFF) | when the last copy and its bottom margin are done |
+| Starts | after the start-up homing, about 1.65 s after power-on in the emulator and about 1.76 s on the owner's printer (before that every packet is answered 0xFF) | when the last copy and its bottom margin are done |
 | Status | 0x00 | 0x04 ("image data full" stays set) |
 | Flag `AfterPrint` (0xE1 bit 0) | clear | set: the next data packet starts a new image by itself |
 | Image memory | SRAM test pattern, pointers at 0 | the last image, pointers still on it |
@@ -454,7 +454,7 @@ Rendering: decode the stored bytes as 2bpp tiles, 20 tiles per row, 640 bytes pe
 
 **I** (to check on real hardware):
 
-- the power-on time: with the measured mechanism the emulator answers its first `81` 1.65 s after power-on (0.47 s of start-up, then one cam turn of homing); in each of the tester's five captures the first `81` came 1.30–1.36 s after a lone non-`FF` byte (`EF`) that may mark the printer being switched on (not measured: the power line could not be probed);
+- the power-on time: the owner's printer starts its homing 0.61–0.73 s after it is switched on (median 0.64 s, from the dip of the 5 V rail, `hardware_tests/results/mechanism.md`), the emulator at 0.47 s; the difference is probably the reset circuit and the oscillator start-up, which the emulator does not model. The homing turn then ends about 1.76 s after power-on, which is when the first `81` should come (the link was not captured together with a power-on). In the tester's five captures the first `81` came 1.30–1.36 s after a lone `EF` byte, so that byte would come about 0.4 s after the power-on rather than at it;
 
 - the low-battery reporting delay (`D9.1`);
 - the effect of P5.3 (cutting the head supply), from the schematic;
@@ -525,8 +525,8 @@ Key routines for anyone continuing: `Int_SIO2_Receiver` (B373) · `Rx_WaitByte` 
 
 The power-on sequence in the emulator:
 1. RAM and SRAM test.
-2. Homing at about 0.47 s: the motor runs one cam turn, to the next rising edge of the cam sensor: 289 pulses, 1.14 s (the owner's printer: 285 pulses for the first turn from rest, `hardware_tests/results/mechanism.md`).
-3. Idle at about 1.65 s.
+2. Homing at about 0.47 s in the emulator, 0.61–0.73 s on the owner's printer (measured from the dip of the 5 V rail at power-on): the motor runs one cam turn, to the next rising edge of the cam sensor: 289 pulses, 1.14 s (the owner's printer: 285 pulses for the first turn from rest, `hardware_tests/results/mechanism.md`).
+3. Idle at about 1.65 s in the emulator, about 1.76 s on the owner's printer.
 
 Packets sent before step 3 are answered 0xFF.
 

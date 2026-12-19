@@ -10,7 +10,7 @@ encoder (CN1 pin 3), 3 the 5 V rail (CN1 pin 1). Encoder pulses shorter than 0.2
 dropped, and so are double edges of the cam sensor less than 100 pulses apart. A job is a run of encoder pulses with no gap over 50 ms. For each job: its length in pulses,
 the encoder period, the encoder pulses between two rising edges of the cam sensor (a cam turn), the
 pulses in each high window of the cam sensor, whether the head line strobed, and the dips of the 5 V
-rail below the analyser's logic threshold.
+rail below the analyser's logic threshold, and the time from the last dip within 1 s before the job (the\npower-on) to the job's first encoder pulse.
 """
 import os, sys
 from collections import Counter
@@ -45,7 +45,8 @@ def analyse(path):
         first = int(((er >= t0) & (er < rises[0, 0])).sum()) + 1 if len(rises) else None
         windows = [int(((er > a) & (er < a + w)).sum()) for a, w in rises if w < 0.5]
         strobes = int(((line_on[:, 0] >= t0) & (line_on[:, 0] <= t1)).sum())
-        jobs.append(dict(t0=t0, pulses=e - s + 1, period=float(np.median(np.diff(er[s:e + 1]))) * 1e3, turns=turns, windows=windows,
+        before = dips[(dips[:, 0] > t0 - 1.0) & (dips[:, 0] < t0)]
+        jobs.append(dict(power_on=t0 - before[0, 0] if len(before) else None, t0=t0, pulses=e - s + 1, period=float(np.median(np.diff(er[s:e + 1]))) * 1e3, turns=turns, windows=windows,
                          strobes=strobes, dips=int(((dips[:, 0] >= t0) & (dips[:, 0] <= t1)).sum())))
     per = np.diff(er); per = per[per < 0.006] * 1e3
     return dict(edges=len(enc) + glitches, glitches=glitches, period=per, jobs=jobs, dips=len(dips))
@@ -65,10 +66,14 @@ if __name__ == '__main__':
             cam_glitch[0] += sum(1 for t in j['turns'] if t < 100)
         rows.append((name, r))
     per = np.array(all_per)
+    pon = [j['power_on'] for _, r in rows for j in r['jobs'] if j['power_on'] is not None]
+    pon_jobs = [j['pulses'] for _, r in rows for j in r['jobs'] if j['power_on'] is not None]
     L += ['## Summary', '',
           '- Encoder pulses per cam turn (between two rising edges of the cam sensor, inside a job): %s; and %d double edges of the cam sensor less than 100 pulses apart, left out.' % (', '.join('%d (%d)' % (k, v) for k, v in sorted(all_turns.items(), key=lambda x: -x[1])), cam_glitch[0]),
           '- Encoder pulses in the cam sensor\'s high window: %s.' % ', '.join('%d (%d)' % (k, v) for k, v in sorted(all_win.items(), key=lambda x: -x[1]) if k),
           '- Encoder period while the motor runs: median %.3f ms (10 %% %.2f, 90 %% %.2f), over %s pulses; per job, %.2f to %.2f ms.' % (np.median(per), np.percentile(per, 10), np.percentile(per, 90), '{:,}'.format(len(per)), min(j['period'] for _, r in rows for j in r['jobs']), max(j['period'] for _, r in rows for j in r['jobs'])),
+          '- Power-on: switching the printer on makes the 5 V rail dip for a few ms. %d jobs start within 1 s of such a dip, %.2f to %.2f s after it (median %.2f s); their lengths: %s pulses (one cam turn: the start-up homing, run on into the self-test banner when the button is held). Elsewhere the rail stays above the analyser\'s threshold, even between power cycles, so only the dip marks the power-on.' % (
+              len(pon), min(pon), max(pon), float(np.median(pon)), ', '.join('%d (%d)' % kv for kv in sorted(Counter(pon_jobs).items()))) if pon else '- Power-on: no dip of the 5 V rail before a job.',
           '', '## Captures', '',
           '| Capture | Encoder edges (glitches dropped) | Jobs: pulses, strobes | Encoder period | 5 V dips (whole capture / during jobs) |', '|---|---|---|---|---|']
     for name, r in rows:
