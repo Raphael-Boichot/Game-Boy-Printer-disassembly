@@ -88,3 +88,7 @@ Only Python 3 is needed (`make` is optional: `python3 tools/t870asm.py src/main.
 - [Game-Boy-Camera-disassembly](https://github.com/Raphael-Boichot/Game-Boy-Camera-disassembly): the disassembly playbook (levels L0–L6) and the C / I / ? evidence tags followed here.
 - [Game Boy Printer sniffer](https://github.com/mofosyne/GameboyPrinterSniffer): sniff packet communications between real Game Boy and real Game Boy Printer captured with an Arduino Uno.
 - The owner's logic-analyser captures of real print sessions (`real_datalogs/`, Saleae Logic at 24 MHz, 2026-12-04/05), read with `tools/sal_read.py`, the `.sal` reader reverse-engineered in [Game-Boy-Camera-disassembly](https://github.com/Raphael-Boichot/Game-Boy-Camera-disassembly) (`tools/sal_read.py` there).
+
+![](/Printer_datalogging.jpg)
+
+Credits: Raphaël BOICHOT
