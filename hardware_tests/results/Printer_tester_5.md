@@ -62,7 +62,7 @@ PRINT -> 81 08
 then polls every 100 ms: 06 from 100 ms, 04 from 1100 ms
 ```
 
-## Reply timing at double speed
+## Reply timing with a fast clock, while printing
 
 Time from the last rising clock edge of the checksum byte to the first rising edge of the reply (where the Game Boy reads the first bit of `0x81`).
 

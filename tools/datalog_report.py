@@ -11,6 +11,8 @@ import csv, glob, json, os, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from real_datalogs import packets
+if len(sys.argv) < 4:
+    sys.exit(__doc__)
 dec, rep, out = sys.argv[1:4]
 L = []
 summ = list(csv.DictReader(open(os.path.join(dec, 'summary.csv'))))

@@ -7,8 +7,8 @@
 A job's length in the firmware is (fixed delays) + (encoder period) x (encoder pulses it needs). The pulse count
 depends only on the job (bands, copies, margins) and on the cam revolution (encoder pulses per turn), so each job kind is
 emulated once per cam value at 4 ms per pulse, giving its busy time T4 and its pulse count N. With an encoder period
-p, the job then ends at T4 + (p - 4 ms) N. The motor runs on the batteries, so p may differ from one session to another
-(not within one): for each session the score finds the range of p that puts every one of its jobs inside its real end
+p, the job then ends at T4 + (p - 4 ms) N. The motor speed differs from one session to another (not with the supply: the motor runs from the 5 V rail), so p may differ
+(not within a session): for each session the score finds the range of p that puts every one of its jobs inside its real end
 window, if there is one.
 """
 import csv, json, os, sys

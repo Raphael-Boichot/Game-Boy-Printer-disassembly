@@ -92,23 +92,23 @@ DATA compressed black (10 bytes) -> 81 00
 DATA light grey, 5 ms later -> 81 00
 EMPTY -> 81 08
 PRINT -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 6100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 6200 ms
 band 1: 384 of 640 bytes black, then bytes 00; band 2: 576 bytes of the light grey packet, 64 left from before
 DATA compressed black (10 bytes) -> 81 00
 DATA light grey, 20 ms later -> 81 00
 EMPTY -> 81 08
 PRINT -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 6100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 6200 ms
 band 1: 640 of 640 bytes black, then nothing else; band 2: 608 bytes of the light grey packet, 32 left from before
 DATA compressed black (10 bytes) -> 81 00
 DATA light grey, 100 ms later -> 81 08
 EMPTY -> 81 08
 PRINT -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 6100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 6200 ms
 band 1: 640 of 640 bytes black, then nothing else; band 2: 640 bytes of the light grey packet, 0 left from before
 ```
 
-## Reply timing at double speed
+## Reply timing with a fast clock, while printing
 
 Time from the last rising clock edge of the checksum byte to the first rising edge of the reply (where the Game Boy reads the first bit of `0x81`).
 

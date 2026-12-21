@@ -41,6 +41,7 @@ The whole ROM drawn as Game Boy 2bpp tiles (16 bytes per tile, 32 tiles = 0x200 
 | [`tools/make_source.py`](tools/make_source.py) | Writes `src/` from the annotated listing |
 | [`tools/trace.py`](tools/trace.py) | The first plain tracer (unnamed listing), kept for reference |
 | [`tools/rom_map.py`](tools/rom_map.py) | Draws `rom_layout_map.png` from the ROM, the listing and `symbols/` |
+| [`tools/test_image.py`](tools/test_image.py) | Draws `printer_test_image.png` (the self-test image) from the ROM |
 | [`tools/check_repo_consistency.py`](tools/check_repo_consistency.py) | Consistency check: quoted numbers, fresh generated files, links, builds (`--slow` re-runs the emulator checks) |
 | [`emulator/`](emulator/) | Emulator that runs this ROM on an emulated TMP87C840 and talks to it like a Game Boy; `claims.py` checks the protocol reference against the firmware (27 checks, all matching); `pandocs_check.py` runs the cases of the Pan Docs comparison |
 | [`hardware_tests/`](hardware_tests/) | An Arduino sketch that drives a real printer like a Game Boy, to check on hardware the statements that come from the code and the emulator, with the replies expected from the firmware (`hardware_tests/README.md`) |
@@ -51,7 +52,7 @@ The whole ROM drawn as Game Boy 2bpp tiles (16 bytes per tile, 32 tiles = 0x200 
 | [`tools/replay_datalogs.py`](tools/replay_datalogs.py), [`tools/datalog_replay_all.py`](tools/datalog_replay_all.py) | Replay a decoded session through the firmware at real time (one / all sessions) |
 | [`tools/datalog_jobs.py`](tools/datalog_jobs.py), [`tools/datalog_mech_fit.py`](tools/datalog_mech_fit.py), [`tools/datalog_cam_fit.py`](tools/datalog_cam_fit.py) | The print jobs and their real end windows; the fit of their lengths (revolutions, motor speed per session); the emulated job lengths per cam revolution |
 | [`tools/datalog_idle_reset.py`](tools/datalog_idle_reset.py), [`tools/datalog_line_errors.py`](tools/datalog_line_errors.py), [`tools/datalog_diff.py`](tools/datalog_diff.py), [`tools/datalog_report.py`](tools/datalog_report.py), [`tools/datalog_reply_bytes.py`](tools/datalog_reply_bytes.py), [`tools/datalog_images.py`](tools/datalog_images.py) | The idle reset measured on the real printers; the printer's serial-output errors; a replay's differences packet by packet; the report quoted in section 16; the first reply byte of every capture (section 3); the pictures a game sent, rebuilt from a capture (`real_datalogs/README.md`) |
-| [`printer_test_image.png`](printer_test_image.png) | The built-in self-test image (ROM 0xDDEE-0xE06D, 160 x 16 px), drawn 4x |
+| [`printer_test_image.png`](printer_test_image.png) | The built-in self-test image (ROM 0xDDEE-0xE06D, 160 x 16 px), drawn 4x by `tools/test_image.py` |
 | [`rom_layout_map.png`](rom_layout_map.png) | ROM layout map: the 32 KB ROM as Game Boy tiles, tinted by code, jump tables, tables, graphics, vectors and fill |
 
 All of this is AI work, from reading the code, running it in the emulator, the board schematic, real strobe measurements, the owner's real-time captures of 19 print sessions (`Printer_protocol.md` section 16), 25 tests run on the owner's printer with an Arduino, and captures of its mechanism and of one head line (`hardware_tests/`, sections 12, 16 and 17); the remaining points to check on real hardware are in `Printer_protocol.md` section 12. Where the firmware and the community reference (Pan Docs) disagree, `Printer_protocol.md` section 17 lists every point; the firmware is taken as the truth.
@@ -63,7 +64,7 @@ make          # build/printer.bin from src/
 make check    # md5 must be aa393ec87ccb4220200255ab5adf8ac9
 ```
 
-Only Python 3 is needed (`make` is optional: `python3 tools/t870asm.py src/main.asm build/printer.bin` then `python3 tools/check_md5.py build/printer.bin aa393ec87ccb4220200255ab5adf8ac9`).
+Building and checking the ROM needs only Python 3 (`make` is optional: `python3 tools/t870asm.py src/main.asm build/printer.bin` then `python3 tools/check_md5.py build/printer.bin aa393ec87ccb4220200255ab5adf8ac9`). The analysis tools also need numpy, and `tools/rom_map.py` and `tools/datalog_images.py` need Pillow (`pip install numpy pillow`).
 
 ## Disassembly status
 

@@ -7,14 +7,14 @@ DATA black, bad checksum -> 81 00
 DATA light grey -> 81 01
 EMPTY -> 81 08
 PRINT -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 == test 3
 DATA light grey -> 81 00
 EMPTY -> 81 08
 PRINT bad checksum -> 81 08
 INQ after 1.1 s -> 81 04
 PRINT -> 81 04
-then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 INQ -> 81 04
 INIT -> 81 04
 INQ -> 81 00
@@ -48,22 +48,22 @@ DATA 9 light grey -> 81 08
 DATA 10 black -> 81 08
 EMPTY -> 81 08
 PRINT -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 13200 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 13300 ms
 == test 8
 DATA compressed black (10 bytes) -> 81 00
 DATA light grey -> 81 00
 EMPTY -> 81 08
 PRINT -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 6100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 6200 ms
 == test 9
-job polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+job polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 INQ after the job -> 81 04
 16 x 00 -> printer sent 00 FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
 INQ -> 81 00
 == test 10
 PRINT -> 81 08
 16 x 00 while printing -> printer sent 00 FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
-then polls every 50 ms: FF from 50 ms, 04 from 4450 ms
+then polls every 50 ms: FF from 50 ms, 04 from 4500 ms
 == test 11
 PRINT 9 bands -> 81 08
 BREAK 1 s later -> 81 02
@@ -93,19 +93,19 @@ DATA compressed black (10 bytes) -> 81 00
 DATA light grey, 5 ms later -> 81 00
 EMPTY -> 81 08
 PRINT -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 6100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 6200 ms
 band 1: 384 of 640 bytes black, then bytes 00; band 2: 576 bytes of the light grey packet, 64 left from before
 DATA compressed black (10 bytes) -> 81 00
 DATA light grey, 20 ms later -> 81 00
 EMPTY -> 81 08
 PRINT -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 6100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 6200 ms
 band 1: 640 of 640 bytes black, then nothing else; band 2: 608 bytes of the light grey packet, 32 left from before
 DATA compressed black (10 bytes) -> 81 00
 DATA light grey, 100 ms later -> 81 08
 EMPTY -> 81 08
 PRINT -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 6100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 6200 ms
 band 1: 640 of 640 bytes black, then nothing else; band 2: 640 bytes of the light grey packet, 0 left from before
 == test 16
 INQ after 110 ms of silence -> 81 04
@@ -150,32 +150,32 @@ then polls every 100 ms: 0E from 100 ms, 04 from 5100 ms
 DATA 4 grey levels -> 81 00
 EMPTY -> 81 08
 PRINT palette E4 exposure 40 -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 DATA 4 grey levels -> 81 00
 EMPTY -> 81 08
 PRINT palette 00 exposure 40 -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 DATA 4 grey levels -> 81 00
 EMPTY -> 81 08
 PRINT palette 1B exposure 40 -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 == test 20
 DATA 4 grey levels -> 81 00
 EMPTY -> 81 08
 PRINT palette E4 exposure 00 -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 DATA 4 grey levels -> 81 00
 EMPTY -> 81 08
 PRINT palette E4 exposure 40 -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 DATA 4 grey levels -> 81 00
 EMPTY -> 81 08
 PRINT palette E4 exposure 7F -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 DATA 4 grey levels -> 81 00
 EMPTY -> 81 08
 PRINT palette E4 exposure 80 -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 == test 21
 EMPTY -> 81 00
 second EMPTY -> 81 10
@@ -201,14 +201,14 @@ BREAK -> 81 02
 DATA black, no INIT -> 81 00
 EMPTY -> 81 08
 PRINT -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 == test 23
 PRINT -> 81 08
-job 1 polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+job 1 polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 DATA black, no INIT -> 81 00
 EMPTY -> 81 08
 PRINT -> 81 08
-job 2 polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+job 2 polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 == test 24
 PRINT 2 copies, no margins -> 81 08
 then polls every 100 ms: 06 from 100 ms, 04 from 2200 ms

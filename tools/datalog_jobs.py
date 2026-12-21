@@ -27,6 +27,8 @@ def rle_len(data):
     return n
 
 
+if len(sys.argv) < 3:
+    sys.exit(__doc__)
 dec, out = sys.argv[1], sys.argv[2]
 rows = []
 for f in sorted(os.listdir(dec)):

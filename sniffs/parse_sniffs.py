@@ -33,6 +33,8 @@ def fields(b):
                 total_ok=(len(b) == 10 + n), sum=(sum(b[2:6 + n]) & 0xFFFF))
 
 if __name__ == '__main__':
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
     d = sys.argv[1]
     for f in sorted(os.listdir(d)):
         meta, pk = parse(os.path.join(d, f))

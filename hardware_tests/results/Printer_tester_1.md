@@ -61,7 +61,7 @@ DATA black, bad checksum -> 81 00
 DATA light grey -> 81 01
 EMPTY -> 81 08
 PRINT -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 ```
 
 ### Test 3 (from 20.248 s)
@@ -98,7 +98,7 @@ EMPTY -> 81 08
 PRINT bad checksum -> 81 08
 INQ after 1.1 s -> 81 04
 PRINT -> 81 04
-then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 INQ -> 81 04
 INIT -> 81 04
 INQ -> 81 00
@@ -254,7 +254,7 @@ DATA 9 light grey -> 81 08
 DATA 10 black -> 81 08
 EMPTY -> 81 08
 PRINT -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 13200 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 13300 ms
 ```
 
 ### Test 8 (from 61.433 s)
@@ -291,7 +291,7 @@ DATA compressed black (10 bytes) -> 81 00
 DATA light grey -> 81 00
 EMPTY -> 81 08
 PRINT -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 6100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 6200 ms
 ```
 
 ### Test 9 (from 70.858 s)
@@ -319,7 +319,7 @@ outside packets: Arduino sent 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00, p
 Emulator:
 
 ```
-job polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+job polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 INQ after the job -> 81 04
 16 x 00 -> printer sent 00 FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
 INQ -> 81 00
@@ -350,7 +350,7 @@ Emulator:
 ```
 PRINT -> 81 08
 16 x 00 while printing -> printer sent 00 FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
-then polls every 50 ms: FF from 50 ms, 04 from 4450 ms
+then polls every 50 ms: FF from 50 ms, 04 from 4500 ms
 ```
 
 ### Test 11 (from 87.433 s)
@@ -627,7 +627,7 @@ INQ -> 81 00
   170.758 s  INQ    ok len    0  -> 81 00
 ```
 
-## Reply timing at double speed
+## Reply timing with a fast clock, while printing
 
 Time from the last rising clock edge of the checksum byte to the first rising edge of the reply (where the Game Boy reads the first bit of `0x81`).
 

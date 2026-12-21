@@ -2,6 +2,8 @@
 import json, sys, collections
 NAMES = {1: 'INIT', 2: 'PRNT', 4: 'DATA', 8: 'BRK', 15: 'INQY'}
 pat = collections.Counter(); ex = {}
+if len(sys.argv) < 2:
+    sys.exit(__doc__)
 for f in sys.argv[1:]:
     d = json.load(open(f))
     rows = d['rows']

@@ -10,6 +10,8 @@ revolution time, the encoder period it gives at 288 pulses per turn (measured, h
 """
 import csv, sys
 import numpy as np
+if len(sys.argv) < 3:
+    sys.exit(__doc__)
 jobs = [r for r in csv.DictReader(open(sys.argv[1])) if r['last_busy_reply_s'] and r['first_idle_reply_s']]
 # only games that poll the busy bit through the end of the job: a window wider than 150 ms means a pause, not a poll
 jobs = [r for r in jobs if float(r['first_idle_reply_s']) - float(r['last_busy_reply_s']) <= 0.150]

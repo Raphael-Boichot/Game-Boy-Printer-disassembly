@@ -1,5 +1,5 @@
 addr,name,tag,note
-8000,Reset,C,"boot: stack, watchdog off, ports, RAM clear, SRAM test, timers, SIO2, battery check, self-test check"
+8000,Reset,C,"boot: stack, watchdog off for the boot (on again at 80D2), ports, RAM clear, SRAM test, timers, SIO2, battery check, self-test check"
 80A8,Boot_SettleDelay,C,"65,536-step busy-wait before the first battery reading"
 80D5,Main_Loop,C,"main loop: watchdog clear, idle entry check, then the tick work"
 8128,Main_EnterIdle,C,nothing to do: slow tick (TREG2 0x03D5 = 1.0 s) and IDLE mode until an interrupt

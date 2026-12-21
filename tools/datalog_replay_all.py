@@ -9,6 +9,8 @@ turn); a session with no polled job end keeps the emulator's 3.92 ms. Results al
 import csv, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
+if len(sys.argv) < 4:
+    sys.exit(__doc__)
 dec, fit, out = sys.argv[1:4]
 os.makedirs(out, exist_ok=True)
 enc = {r['capture']: r['encoder_ms_at_288'] for r in csv.DictReader(open(fit))}

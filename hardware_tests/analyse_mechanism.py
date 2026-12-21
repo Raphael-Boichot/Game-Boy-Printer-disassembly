@@ -33,7 +33,7 @@ def analyse(path):
     ch = sal_read.load(path)['ch']
     enc = pulses(ch[2], 1); glitches = int((enc[:, 1] <= 0.0002).sum()); enc = enc[enc[:, 1] > 0.0002]
     er = enc[:, 0]
-    cam_hi = pulses(ch[1], 1); line_on = pulses(ch[0], 1); dips = pulses(ch[3], 0)
+    cam_hi = pulses(ch[1], 1); cam_lo = pulses(ch[1], 0); line_on = pulses(ch[0], 1); dips = pulses(ch[3], 0)
     gaps = np.diff(er); cut = np.nonzero(gaps > 0.05)[0]
     jobs = []
     for s, e in zip(np.r_[0, cut + 1], np.r_[cut, len(er) - 1]):
@@ -46,7 +46,11 @@ def analyse(path):
         windows = [int(((er > a) & (er < a + w)).sum()) for a, w in rises if w < 0.5]
         strobes = int(((line_on[:, 0] >= t0) & (line_on[:, 0] <= t1)).sum())
         before = dips[(dips[:, 0] > t0 - 1.0) & (dips[:, 0] < t0)]
-        jobs.append(dict(power_on=t0 - before[0, 0] if len(before) else None, t0=t0, pulses=e - s + 1, period=float(np.median(np.diff(er[s:e + 1]))) * 1e3, turns=turns, windows=windows,
+        falls = [a for a, w in cam_lo if t0 - 0.3 < a < t1]
+        start = dict(fall=int(((er >= t0) & (er < falls[0])).sum()) if falls else None,
+                     rise=int(((er >= t0) & (er < rises[0, 0])).sum()) if len(rises) else None,
+                     after=int(((er > rises[-1, 0]) & (er <= t1)).sum()) if len(rises) else None)
+        jobs.append(dict(start=start, power_on=t0 - before[0, 0] if len(before) else None, t0=t0, pulses=e - s + 1, period=float(np.median(np.diff(er[s:e + 1]))) * 1e3, turns=turns, windows=windows,
                          strobes=strobes, dips=int(((dips[:, 0] >= t0) & (dips[:, 0] <= t1)).sum())))
     per = np.diff(er); per = per[per < 0.006] * 1e3
     return dict(edges=len(enc) + glitches, glitches=glitches, period=per, jobs=jobs, dips=len(dips))
@@ -66,6 +70,8 @@ if __name__ == '__main__':
             cam_glitch[0] += sum(1 for t in j['turns'] if t < 100)
         rows.append((name, r))
     per = np.array(all_per)
+    J = [j for _, r in rows for j in r['jobs'] if j['pulses'] >= 200 and j['start']['rise'] is not None]
+    fmt = lambda c: ', '.join('%d (%d)' % kv for kv in sorted(c.items(), key=lambda x: -x[1]))
     pon = [j['power_on'] for _, r in rows for j in r['jobs'] if j['power_on'] is not None]
     pon_jobs = [j['pulses'] for _, r in rows for j in r['jobs'] if j['power_on'] is not None]
     L += ['## Summary', '',
@@ -74,6 +80,9 @@ if __name__ == '__main__':
           '- Encoder period while the motor runs: median %.3f ms (10 %% %.2f, 90 %% %.2f), over %s pulses; per job, %.2f to %.2f ms.' % (np.median(per), np.percentile(per, 10), np.percentile(per, 90), '{:,}'.format(len(per)), min(j['period'] for _, r in rows for j in r['jobs']), max(j['period'] for _, r in rows for j in r['jobs'])),
           '- Power-on: switching the printer on makes the 5 V rail dip for a few ms. %d jobs start within 1 s of such a dip, %.2f to %.2f s after it (median %.2f s); their lengths: %s pulses (one cam turn: the start-up homing, run on into the self-test banner when the button is held). Elsewhere the rail stays above the analyser\'s threshold, even between power cycles, so only the dip marks the power-on.' % (
               len(pon), min(pon), max(pon), float(np.median(pon)), ', '.join('%d (%d)' % kv for kv in sorted(Counter(pon_jobs).items()))) if pon else '- Power-on: no dip of the 5 V rail before a job.',
+          '- A job from rest: the cam sensor falls after %s pulses and rises again after %s pulses; the motor stops %s pulses after the last rising edge (jobs ending on a feed turn excluded: %d of %d).' % (
+              fmt(Counter(j['start']['fall'] for j in J)), fmt(Counter(j['start']['rise'] for j in J)), fmt(Counter(j['start']['after'] for j in J if j['start']['after'] is not None and j['start']['after'] < 20)),
+              sum(1 for j in J if j['start']['after'] is not None and j['start']['after'] < 20), len(J)),
           '', '## Captures', '',
           '| Capture | Encoder edges (glitches dropped) | Jobs: pulses, strobes | Encoder period | 5 V dips (whole capture / during jobs) |', '|---|---|---|---|---|']
     for name, r in rows:

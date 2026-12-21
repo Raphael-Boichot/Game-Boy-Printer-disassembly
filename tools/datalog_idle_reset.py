@@ -11,6 +11,8 @@ without a byte, about 123-133 ms.
 """
 import csv, os, sys
 keep, drop = [], []
+if len(sys.argv) < 2:
+    sys.exit(__doc__)
 d = sys.argv[1]
 for f in sorted(os.listdir(d)):
     if not f.endswith('_packets.csv'):

@@ -9,7 +9,8 @@ usage: python3 strobe_check.py [ROM]
 import copy, sys
 from gbprinter_emu import Printer, Link
 
-rom = open(sys.argv[1] if len(sys.argv) > 1 else '../TMP87C840_Toshiba_printer_ROM.bin', 'rb').read()
+import os
+rom = open(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'TMP87C840_Toshiba_printer_ROM.bin'), 'rb').read()
 BOOT = Printer(rom); BOOT.run_ms(3000)
 
 

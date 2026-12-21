@@ -7,8 +7,8 @@
 
 The tests are cut at the 2 s silences the tester leaves between them (1.9 to 2.5 s). For every test: each packet with the
 printer's reply (runs of identical status polls folded), the bytes the printer sent outside packets, and the
-emulator's expectation from hardware_tests/expected.txt beside it. Then the timing of the reply while printing at
-double speed (test 14 and every busy poll): broken replies against the time from the last rising clock edge of
+emulator's expectation from hardware_tests/expected.txt beside it. Then the timing of the reply while printing with a
+fast clock (the tester's 12.4 kHz; test 14 and every busy poll): broken replies against the time from the last rising clock edge of
 the checksum byte to the first rising edge of the reply, beside the same figure for the games of real_datalogs/.
 """
 import glob, os, re, sys
@@ -96,12 +96,15 @@ if __name__ == '__main__':
         L.append('')
     # reply timing
     E = edge_polls(B)
-    L += ['## Reply timing at double speed', '',
+    L += ['## Reply timing with a fast clock, while printing', '',
           'Time from the last rising clock edge of the checksum byte to the first rising edge of the reply (where the Game Boy reads the first bit of `0x81`).', '',
           '| Source | Time to the reply\'s first sampling edge | Polls | Broken `0x81` |', '|---|---|---|---|']
     L += table(E[E[:, 2] == 1], 'tester, printing') + table(E[E[:, 2] == 0], 'tester, idle')
     G = []
-    for f in sorted(glob.glob(os.path.join(ROOT, 'real_datalogs', 'decoded', '*_bytes.npz'))):
+    games = sorted(glob.glob(os.path.join(ROOT, 'real_datalogs', 'decoded', '*_bytes.npz')))
+    if not games:
+        sys.exit('no real_datalogs/decoded/*_bytes.npz (not in git): run tools/real_datalogs.py first')
+    for f in games:
         Bg = dict(np.load(f))
         if np.median(Bg['bit_us']) > 90:
             continue

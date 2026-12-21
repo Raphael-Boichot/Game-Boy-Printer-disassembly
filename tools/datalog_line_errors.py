@@ -12,6 +12,8 @@ import os, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from real_datalogs import packets
+if len(sys.argv) < 2:
+    sys.exit(__doc__)
 d = sys.argv[1]
 tot = {}
 for f in sorted(os.listdir(d)):

@@ -3,7 +3,8 @@ Check the protocol claims of Printer_protocol.md against the real firmware runni
 import copy, random, sys
 from gbprinter_emu import *
 
-rom = open(sys.argv[1] if len(sys.argv) > 1 else '../TMP87C840_Toshiba_printer_ROM.bin', 'rb').read()
+import os
+rom = open(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'TMP87C840_Toshiba_printer_ROM.bin'), 'rb').read()
 BOOT = Printer(rom); BOOT.run_ms(3000)
 random.seed(1)
 IMG = [bytes(random.randrange(256) for _ in range(640)) for _ in range(10)]

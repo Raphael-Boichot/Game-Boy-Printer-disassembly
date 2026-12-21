@@ -6,7 +6,8 @@ usage: python3 pandocs_check.py [ROM] > pandocs_output.txt     (about 5 minutes)
 import copy, sys
 from gbprinter_emu import Printer, Link
 
-rom = open(sys.argv[1] if len(sys.argv) > 1 else '../TMP87C840_Toshiba_printer_ROM.bin', 'rb').read()
+import os
+rom = open(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'TMP87C840_Toshiba_printer_ROM.bin'), 'rb').read()
 EARLY = Printer(rom); EARLY.run_ms(500)
 BOOT = copy.deepcopy(EARLY); BOOT.run_ms(2500)
 BAND = bytes([0x55, 0x33] * 320)

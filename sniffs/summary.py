@@ -6,6 +6,8 @@ NAMES = {1: 'INIT', 2: 'PRINT', 4: 'DATA', 8: 'BREAK', 15: 'INQUIRY'}
 # replay's evenly spread polls carry no timing meaning.
 CAMERA = ('Game Boy Camera', 'Game Boy Camera 2', 'Hello Kitty Pocket Camera')
 NOT_A_PRINTER = ('Game Boy Camera on BitBoy',)       # the printer side is a BitBoy, a printer stand-in
+if len(sys.argv) < 2:
+    sys.exit(__doc__)
 files = sorted(f for f in glob.glob(os.path.join(sys.argv[1], '*.json')) if isinstance(json.load(open(f)), dict))
 tot = dict(cap=0, pk=0, same=0, glitch=0); bb = dict(cap=0, pk=0, same=0)
 rows = []; prints = []; silences = []; waits = []
@@ -33,7 +35,7 @@ print('| Capture | Link | Packets | Identical | Printer serial errors | Other di
 print('\n'.join(rows))
 print('\n### Prints: busy time in the emulator and the busy replies of the capture\n')
 print('The captures have no timestamps. Only the Game Boy Camera code (also in the Hello Kitty Pocket Camera) has a known poll period, '
-      '100.5 ms (the owner\'s real-time capture, Printer_protocol.md section 16; camera disassembly docs 17.11), so only its prints give a timing check: emulated busy time / busy polls. '
+      '100.5 ms (the owner\'s real-time capture, Printer_protocol.md section 15; camera disassembly docs 17.11), so only its prints give a timing check: emulated busy time / busy polls. '
       'Other games may poll at any rate and pause within a print; for them the count of busy replies is only an order of events.\n')
 print('| Capture | PRINT packet | Copies, margins, palette, exposure | Busy in the emulator | Busy replies in the capture | Emulated busy / busy polls (Camera code only) |\n|---|---|---|---|---|---|')
 for name, p in prints:

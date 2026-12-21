@@ -168,7 +168,7 @@ void test(int k) {
   t0 = millis();
   Serial.println(); Serial.print(F("== test ")); Serial.println(k);
   switch (k) {
-    case 0: {  // power-on: answered FF FF during the start-up homing (about 1.65 s in the emulator); waits for the printer
+    case 0: {  // power-on: answered FF FF during the start-up homing (about 1.6 s in the emulator, 1.75 s on the owner's printer); waits for the printer
       long last = -1; unsigned long s = millis(), good = 0;
       while (true) {
         Reply r = packet(0x0F, 0, NONE);
@@ -311,7 +311,7 @@ void test(int k) {
       INQ("INQ", 0x8100);
       INQ("INQ", 0x8100);
       break;
-    case 14: {  // reply timing at double speed (Hamster Club): silence before the first reply byte
+    case 14: {  // reply timing with a fast clock while printing (the Hamster Club effect; the sketch's bits are 80.7 us, 12.4 kHz): silence before the first reply byte
       const word gaps[6] = { 0, 15, 30, 45, 60, 90 };
       word polls[2][6], broken[2][6];
       for (byte g = 0; g < 6; g++) { polls[0][g] = polls[1][g] = broken[0][g] = broken[1][g] = 0; }

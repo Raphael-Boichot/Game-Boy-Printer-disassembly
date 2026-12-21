@@ -3,7 +3,7 @@
 usage: python3 sniffs/replay_sniffs.py CAPTURE.txt OUT.json [gap_ms] [byte_us]
 
 Every Game Boy byte is clocked into the emulated printer (1 ms per byte, like the Game Boy Camera,
-which takes 0.98 ms per byte); packets are gap_ms apart (default 90 ms, the Camera's INQUIRY period).
+which takes 0.98 ms per byte); packets are gap_ms apart (default 90 ms, about the Camera's silence between two status polls: 89.1 ms measured).
 The captures have no timestamps, so the time of the busy polls is rebuilt: at each accepted PRINT a
 copy of the emulator runs the job to its end, and the busy packets of the capture are spread over that
 time; at the first real reply that is no longer busy the emulator runs on until its own job ends

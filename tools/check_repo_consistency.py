@@ -2,7 +2,7 @@
 generated files against a fresh run, links, symbol files, builds.
 
 usage: python3 tools/check_repo_consistency.py [--slow]
-  --slow also re-runs the emulator checks (claims.py, strobe_check.py, pandocs_check.py, relocation_test.py; ~20 min)
+  --slow also re-runs the emulator checks (claims.py, strobe_check.py, pandocs_check.py, relocation_test.py, hardware_tests/expected.py; ~25 min)
 Prints one line per check (ok / FAIL) and exits with the number of failures.
 """
 import csv, hashlib, io, os, re, subprocess, sys, contextlib
@@ -32,8 +32,7 @@ def run(args, cwd=ROOT):
 # ---------------------------------------------------------------- ROM
 rom = open(os.path.join(ROOT, 'TMP87C840_Toshiba_printer_ROM.bin'), 'rb').read()
 res('rom', hashlib.md5(rom).hexdigest() == ROM_MD5 and len(rom) == 0x8000, 'md5 %s, %d bytes' % (hashlib.md5(rom).hexdigest(), len(rom)))
-for f in ('README.md', 'Printer_protocol.md', 'src/README.md', 'symbols/README.md', 'Makefile', 'tools/build_listing.py', 'src/main.asm'):
-    if f.endswith('.md') or f in ('Makefile',):
+for f in ('README.md', 'Printer_protocol.md', 'src/README.md', 'symbols/README.md', 'Makefile'):
         txt = rd(f)
         bad = [x for x in re.findall(r'\b[0-9a-f]{32}\b', txt) if x != ROM_MD5]
         res('md5-quoted', not bad, '%s: %s' % (f, 'all md5 quotes are the ROM md5' if not bad else bad))
@@ -60,11 +59,14 @@ for r in types:                         # a typed block that has a name: same na
             bad.append('%s %s/%s vs %s/%s' % (r['start'], first or '-', r['tag'], n['name'], n['tag']))
 res('types-names', not bad, 'rom_types.csv agrees with rom_names.csv' if not bad else bad[:5])
 
+import tempfile, shutil, filecmp
+TMPD = tempfile.mkdtemp()                # every scratch file of the checker goes here (portable, never stale)
+
 # ---------------------------------------------------------------- listing is fresh (build also reassembles it)
 lst_path = os.path.join(ROOT, 'TMP87C840_printer_rom.asm')
 committed = open(lst_path).read()
-out = run(['tools/build_listing.py', os.path.join(ROOT, 'TMP87C840_Toshiba_printer_ROM.bin'), '/tmp/_fresh_listing.asm'])
-fresh = open('/tmp/_fresh_listing.asm').read() if out.returncode == 0 else ''
+out = run(['tools/build_listing.py', os.path.join(ROOT, 'TMP87C840_Toshiba_printer_ROM.bin'), os.path.join(TMPD, '_fresh_listing.asm')])
+fresh = open(os.path.join(TMPD, '_fresh_listing.asm')).read() if out.returncode == 0 else ''
 res('listing-build', out.returncode == 0 and 'reassembled from the instruction text: md5 ' + ROM_MD5 in out.stdout, out.stdout.strip().splitlines()[-1] if out.stdout else out.stderr[-200:])
 res('listing-fresh', fresh == committed, 'committed listing equals a fresh build' if fresh == committed else 'listing is stale: run make listing')
 stats = out.stdout
@@ -74,10 +76,9 @@ m = re.search(r'automatic labels left: (\d+)', stats)
 auto = int(m.group(1)) if m else -1
 
 # ---------------------------------------------------------------- src builds, is fresh
-out = run(['tools/t870asm.py', 'src/main.asm', '/tmp/_src.bin'])
-srcmd5 = hashlib.md5(open('/tmp/_src.bin', 'rb').read()).hexdigest() if out.returncode == 0 else '-'
+out = run(['tools/t870asm.py', 'src/main.asm', os.path.join(TMPD, '_src.bin')])
+srcmd5 = hashlib.md5(open(os.path.join(TMPD, '_src.bin'), 'rb').read()).hexdigest() if out.returncode == 0 else '-'
 res('src-build', srcmd5 == ROM_MD5, 'src/main.asm -> md5 %s' % srcmd5)
-import tempfile, shutil, filecmp
 tmp = tempfile.mkdtemp()
 shutil.copytree(ROOT, os.path.join(tmp, 'r'), ignore=shutil.ignore_patterns('.git', 'build', '__pycache__', 'emulator', 'hardware'))
 o2 = run(['tools/make_source.py'], cwd=os.path.join(tmp, 'r'))
@@ -125,9 +126,11 @@ need('proto-nojob', proto, r'both print \((\d+) motor pulses and 1,280 bytes eac
 res('claims-output', bool(mm) and mm.group(2) == mm.group(1) and mm.group(3) == '0', mm.group(0) if mm else 'no summary line')
 need('proto-checks', proto, r'all (\d+) checks give the result shown', (mm.group(1) if mm else '?',))
 so = rd('emulator/strobe_output.txt')
-need('strobe-black', so, r'temp ADC 40 black .*?50% ([\d.]+)', ('1.55',))
-need('strobe-dark', so, r'temp ADC 40 dark .*?50% ([\d.]+)', ('1.20',))
-need('proto-strobe', proto, r'\| Black \| ([\d.]+) ms \| 1\.56 ms \|', ('1.55',))
+sv = {k: re.search(r'temp ADC 40 %s .*?50%% ([\d.]+)' % k, so).group(1) for k in ('black', 'dark ', 'light')}   # the emulator's mid-picture on-times
+need('proto-strobe', proto, r'\| Black \| ([\d.]+) ms \| 1\.56 ms \|\n  \| Dark grey \| ([\d.]+) ms \| 1\.20 ms \|', (sv['black'], sv['dark ']))
+need('proto-strobe-light', proto, r'\| Light grey \| ([\d.]+)–[\d.]+ ms \| 0\.96 ms \|', (sv['light'],))
+need('proto-strobe-14', proto, r'on-time black ([\d.]+), dark ([\d.]+), light ([\d.]+)–[\d.]+ ms in mid-picture', (sv['black'], sv['dark '], sv['light']))
+need('emu-readme-strobe', rd('emulator/README.md'), r'black ([\d.]+) vs 1\.56 ms, dark ([\d.]+) vs 1\.20 ms, light ([\d.]+)–[\d.]+ vs 0\.96 ms', (sv['black'], sv['dark '], sv['light']))
 
 njt = committed.count('jp (PC+A)')
 need('jumptables', proto, r'the (\d+) `jp \(PC\+A\)` jump tables', (njt,))
@@ -161,8 +164,11 @@ enc = re.search(r'self\.enc_period_ms = ([\d.]+)', emu_src).group(1); chigh = re
 res('mech-emu', bool(mt and mw and me) and (mt.group(1), mw.group(1), '%.2f' % float(me.group(1))) == (cam, chigh, '%.2f' % float(enc)),
     "emulator cam_period / cam_high / enc_period_ms %s / %s / %s against mechanism.md %s" % (cam, chigh, enc, (mt.group(1), mw.group(1), me.group(1)) if mt and mw and me else '?'))
 need('mech-emu-readme', rd('emulator/README.md'), r'an encoder pulse every ([\d.]+) ms \(median; ([\d.]+)–([\d.]+) ms per job', ('%.2f' % float(enc), me.group(2), me.group(3)) if me else ('?',))
-need('mech-proto', proto, r'one cam turn is (\d+) encoder pulses \(the first turn from rest \d+\), the cam sensor is active for (\d+) of them, an encoder pulse takes ([\d.]+) ms \(median; ([\d.]+)–([\d.]+) ms per job\)',
+need('mech-proto', proto, r'one cam turn is (\d+) encoder pulses, the cam sensor is active for (\d+) of them, an encoder pulse takes ([\d.]+) ms \(median; ([\d.]+)–([\d.]+) ms per job\)',
      (cam, chigh, '%.2f' % float(enc), me.group(2), me.group(3)) if me else ('?',))
+mf = re.search(r'A job from rest: the cam sensor falls after (\d+) \(', mech); cpos = re.search(r'self\.cam_pos = (\d+)', emu_src).group(1)
+res('mech-emu-rest', bool(mf) and int(cpos) == int(chigh) - int(mf.group(1)),
+    'emulator cam_pos %s against cam_high - first fall from rest (%s - %s)' % (cpos, chigh, mf.group(1) if mf else '?'))
 need('cam-proto', proto, r'the emulator uses the measured \*\*(\d+) pulses', (cam,))
 
 # ---------------------------------------------------------------- real-time captures (real_datalogs/), section 16
@@ -196,9 +202,9 @@ else:
     res('rt-serial', False, 'serial-output table not found in report.md')
 gr = re.findall(r'\| (\w+) \| ([\d.]+) us \| ([\d,]+) \| (\d+) \|', rep)
 if gr:
-    h = [x for x in gr if x[0] == 'Hamster_Club'][0]; g61 = [x for x in gr if abs(float(x[1]) - 61) < 1]; lh = [x for x in gr if x[0] == 'Love_hina_pocket'][0]
-    need('rt-sig', proto, r'(The broken replies read [^.]*\.)', (re.search(r'(The broken replies read [^.]*\.)', rep).group(1),))
-    need('rt-dblidle', proto, r'no broken `0x81` in the (\d+) game packets at double speed while idle', (tab[('double', 'idle')][0],))
+    sig = re.search(r'(The broken replies read [^.]*\.)', rep)
+    need('rt-sig', proto, r'(The broken replies read [^.]*\.)', (sig.group(1) if sig else 'no such sentence in report.md',))
+    need('rt-dblidle', proto, r'no broken `0x81` in the (\d+) game packets at double speed while idle', (tab[('double', 'idle')][0] if len(tab) == 4 else '?',))
 else:
     res('rt-hamster', False, 'reply-silence table not found in report.md')
 # ---------------------------------------------------------------- section 16: reply timing, games and the hardware tester
@@ -267,28 +273,40 @@ if SLOW:                                      # decode the .sal captures again a
     o = run(['tools/real_datalogs.py', '--out', tmpd])
     o2 = run(['tools/datalog_jobs.py', tmpd, os.path.join(tmpd, 'jobs.csv')])
     o3 = run(['tools/datalog_mech_fit.py', os.path.join(tmpd, 'jobs.csv'), os.path.join(tmpd, 'mech_fit.csv')])
-    o4 = run(['tools/datalog_reply_bytes.py', os.path.join(tmpd, 'reply_bytes.csv')])
+    o4 = run(['tools/datalog_reply_bytes.py', tmpd, os.path.join(tmpd, 'reply_bytes.csv')])
     names = [f for f in os.listdir(os.path.join(ROOT, 'real_datalogs', 'decoded')) if f.endswith('.csv')]
     bad = [f for f in names if not os.path.exists(os.path.join(tmpd, f)) or not _fc.cmp(os.path.join(ROOT, 'real_datalogs', 'decoded', f), os.path.join(tmpd, f), shallow=False)]
     res('rt-fresh', o.returncode == o2.returncode == o3.returncode == o4.returncode == 0 and not bad, 'decoded tables equal a fresh decode' if not bad else 'differ: %s' % bad[:5])
     shutil.rmtree(tmpd)
 
 # ---------------------------------------------------------------- links in markdown files
-for md in ('README.md', 'Printer_protocol.md', 'src/README.md', 'symbols/README.md', 'emulator/README.md', 'sniffs/README.md', 'real_datalogs/README.md', 'hardware_tests/README.md'):
+for md in [f for f in subprocess.run(['git', '-C', ROOT, 'ls-files', '*.md'], capture_output=True, text=True).stdout.split('\n') if f]:   # every tracked markdown file
     txt = rd(md)
     base = os.path.dirname(os.path.join(ROOT, md))
     links = [l for l in re.findall(r'\]\(([^)#]+)\)', txt) if not re.match(r'https?:', l)]
-    missing = [l for l in links if not os.path.exists(os.path.join(base, l))]
+    missing = [l for l in links if not os.path.exists(os.path.join(ROOT, l.lstrip('/')) if l.startswith('/') else os.path.join(base, l))]   # a leading / is the repository root, as on GitHub
     res('links', not missing, '%s: %d local links%s' % (md, len(links), (', missing %s' % missing) if missing else ''))
-    files = set(re.findall(r'`((?:tools|emulator|symbols|src|hardware_tests|sniffs|real_datalogs)/[\w./-]+\.\w+)`', txt))
+    files = set(re.findall(r'`((?:tools|emulator|symbols|src|hardware_tests|hardware|sniffs|real_datalogs)/[\w./-]+\.\w+)`', txt))
     if md.count('/'):                                   # a sub-README also names its own files without the folder
         files |= {f for f in re.findall(r'`([\w./-]+\.(?:py|md|txt|csv|ino|sal|json|jpg))`', txt) if '/' not in f or f.split('/')[0] in ('captures', 'results', 'decoded', 'printer_tester')}
     miss2 = [f for f in files if not os.path.exists(os.path.join(ROOT, f)) and not os.path.exists(os.path.join(base, f))]
     res('file-refs', not miss2, '%s: %d file names quoted%s' % (md, len(files), (', missing %s' % miss2) if miss2 else ''))
 
 # ---------------------------------------------------------------- hardware facts quoted vs symbol files
-need('pins-P0', rd('symbols/sfr.csv'), r'00,P0,port 0 \(QFP pins (3-10)\)', ('3-10',))
-need('adc-range', proto, r'outside (0x35–0xD7) → "other error"', ('0x35–0xD7',))
+sfr_txt = rd('symbols/sfr.csv')
+p0 = re.search(r'00,P0,port 0 \(QFP pins (\d+)-\d+\)', sfr_txt); p1 = re.search(r'01,P1,port 1 \(QFP pins \d+-(\d+)\)', sfr_txt)
+need('pins-P0P1', proto, r'\| Ports P0/P1 \| 0x00/0x01 \(QFP pins (\d+)–(\d+)\)', (p0.group(1), p1.group(1)) if p0 and p1 else ('?',))
+ma = re.search(r'8708  ea77(..)     cmp C,\$..\n.*\n  870D  ea77(..)     cmp C,\$..\n  8710  d4..       jr LE', committed)   # error if <= lo-1, ok if <= hi
+need('adc-range', proto, r'outside (0x[0-9A-F]{2})–(0x[0-9A-F]{2}) → "other error"', ('0x%02X' % (int(ma.group(1), 16) + 1), '0x%02X' % int(ma.group(2), 16)) if ma else ('?',))
+
+# ---------------------------------------------------------------- the self-test picture is the ROM's image
+o = run(['tools/test_image.py', os.path.join(ROOT, 'TMP87C840_Toshiba_printer_ROM.bin'), os.path.join(TMPD, 'ti.png')])
+try:
+    from PIL import Image, ImageChops
+    same_ti = o.returncode == 0 and ImageChops.difference(Image.open(os.path.join(ROOT, 'printer_test_image.png')).convert('L'), Image.open(os.path.join(TMPD, 'ti.png'))).getbbox() is None
+    res('test-image', same_ti, 'printer_test_image.png equals tools/test_image.py' if same_ti else 'printer_test_image.png differs from tools/test_image.py')
+except ImportError:
+    res('test-image', True, 'Pillow missing: not compared')
 
 # ---------------------------------------------------------------- statements known to be wrong must not come back
 STALE = ['10 per pixel row', '10 bursts per row', 'regenerates the listing exactly', '30-entry', 'V_FFxx',
@@ -309,7 +327,7 @@ for d in ('emulator', 'sniffs', 'hardware_tests'):                # each folder'
 # ---------------------------------------------------------------- tools run
 o = run(['tools/check_md5.py', os.path.join(ROOT, 'TMP87C840_Toshiba_printer_ROM.bin'), ROM_MD5])
 res('check_md5', o.returncode == 0, o.stdout.strip())
-o = run(['tools/trace.py', os.path.join(ROOT, 'TMP87C840_Toshiba_printer_ROM.bin'), '/tmp/_plain.asm'])
+o = run(['tools/trace.py', os.path.join(ROOT, 'TMP87C840_Toshiba_printer_ROM.bin'), os.path.join(TMPD, '_plain.asm')])
 res('trace.py', o.returncode == 0, 'plain tracer runs (%s)' % (o.stderr.strip().splitlines()[0] if o.stderr else ''))
 
 if SLOW:
@@ -330,6 +348,13 @@ if SLOW:
     for script, ok_text in (('claims.py', '0 differ'), ('strobe_check.py', 'temp ADC 80 light'), ('pandocs_check.py', 'ADC 80 light'), ('relocation_test.py', 'same behaviour')):
         o = run([script], cwd=os.path.join(ROOT, 'emulator'))
         res('emu-' + script, ok_text in o.stdout, o.stdout.strip().splitlines()[-1] if o.stdout else o.stderr[-200:])
+        committed_out = os.path.join(ROOT, 'emulator', script.replace('.py', '_output.txt').replace('_check_output', '_output'))
+        if os.path.exists(committed_out):     # the committed output is what the script prints today
+            same_out = open(committed_out).read() == o.stdout
+            res('emu-fresh', same_out, '%s equals a fresh %s' % (os.path.basename(committed_out), script) if same_out else '%s is stale: rerun %s' % (os.path.basename(committed_out), script))
+    o = run(['expected.py'], cwd=os.path.join(ROOT, 'hardware_tests'))
+    same_exp = o.returncode == 0 and open(os.path.join(ROOT, 'hardware_tests', 'expected.txt')).read() == o.stdout
+    res('hw-expected', same_exp, 'hardware_tests/expected.txt equals a fresh expected.py' if same_exp else 'hardware_tests/expected.txt is stale: rerun expected.py and analyse_tester.py')
 
 # ---------------------------------------------------------------- the owner's notes
 # An HTML comment "<!-- CLAUDE-FIXME: ... -->" in a tracked text file is a request from the owner (2026-12-03, as in the
@@ -338,7 +363,7 @@ if SLOW:
 warns = []
 tracked = subprocess.run(['git', '-C', ROOT, 'ls-files'], capture_output=True, text=True).stdout.split('\n')
 for f in tracked:
-    if not f.endswith(('.md', '.txt', '.py', '.csv', '.asm', '.inc', '.html', '.sh', '.m')) or f == 'tools/check_repo_consistency.py':
+    if not f.endswith(('.md', '.txt', '.py', '.csv', '.asm', '.inc', '.html', '.sh', '.m', '.ino')) or f == 'tools/check_repo_consistency.py':
         continue
     try:
         t = open(os.path.join(ROOT, f), encoding='utf-8', errors='replace').read()

@@ -59,7 +59,7 @@ class Printer:
         self.jam = False                  # True = encoder pulses stop even with the motor on
         self.cam_period = 288             # encoder pulses per revolution of the cam/home sensor (P5.1, INT4): measured on the owner's printer, one turn per 288-pulse band
         self.cam_high = 15                # pulses per revolution with the sensor active (P5.1 = 1): measured, 15 (sometimes 16)
-        self.cam_pos = 3                  # at rest the cam sits 3 pulses into its active window (the first turn from rest is 285 pulses, measured)
+        self.cam_pos = 9                  # at power-on the cam rests 9 pulses into its active window: the sensor falls after 6 pulses and rises again at pulse 279 (measured on the owner's printer, hardware_tests/results/mechanism.md)
         self.adc_ch = 0
         # port output latches
         self.port = [0] * 8

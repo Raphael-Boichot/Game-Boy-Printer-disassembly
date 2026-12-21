@@ -103,7 +103,7 @@ BREAK -> 81 02
 DATA black, no INIT -> 81 00
 EMPTY -> 81 08
 PRINT -> 81 08
-then polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+then polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 ```
 
 ### Test 23 (from 28.894 s)
@@ -143,11 +143,11 @@ Emulator:
 
 ```
 PRINT -> 81 08
-job 1 polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+job 1 polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 DATA black, no INIT -> 81 00
 EMPTY -> 81 08
 PRINT -> 81 08
-job 2 polls every 100 ms: 06 from 100 ms, 04 from 5100 ms
+job 2 polls every 100 ms: 06 from 100 ms, 04 from 5200 ms
 ```
 
 ### Test 24 (from 43.373 s)
@@ -204,7 +204,7 @@ PRINT again while printing -> 81 02
 then polls every 100 ms: 06 from 100 ms, 04 from 4700 ms
 ```
 
-## Reply timing at double speed
+## Reply timing with a fast clock, while printing
 
 Time from the last rising clock edge of the checksum byte to the first rising edge of the reply (where the Game Boy reads the first bit of `0x81`).
 

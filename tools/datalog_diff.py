@@ -5,6 +5,8 @@
 """
 import json, sys
 NAME = {1: 'INIT', 2: 'PRINT', 4: 'DATA', 8: 'BREAK', 0x0F: 'INQ'}
+if len(sys.argv) < 2:
+    sys.exit(__doc__)
 d = json.load(open(sys.argv[1])); ctx = int(sys.argv[2]) if len(sys.argv) > 2 else 2
 rows = d['rows']; show = set()
 for k, r in enumerate(rows):
