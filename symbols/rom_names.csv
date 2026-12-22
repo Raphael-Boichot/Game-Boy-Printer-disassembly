@@ -18,7 +18,7 @@ addr,name,tag,note
 85AB,Cmd_Print,C,"take the 4 print arguments: copies, margins, palette, exposure"
 85F3,Cmd_Print_FeedOnly,C,0 copies or no image data: feed the after-margin only
 85FD,Cmd_Break,C,stop the job; during a Print job also block data until Init or the idle reset
-8609,Main_JobControl,C,"job end, copies, busy flag (each path run in the emulator except the deferred Init, which needs an Init to arrive as busy is set)"
+8609,Main_JobControl,C,"job end, copies, busy flag (each path run in the emulator; the deferred Init with busy forced at B6E1, tools/coverage.py)"
 865C,Main_StartJob,C,start a mechanism job if no error
 8672,Job_StartHoming,C,state 0x11 (power-on homing)
 86AA,Job_StartFeed,C,state 0x16 (feed only)
@@ -29,7 +29,7 @@ addr,name,tag,note
 8808,Line_FirstColumn,C,"job start: extract, history, energy codes and heat accumulation for the first column"
 8D7A,Main_LinePipeline,C,"between bursts: refill LineBuf from SRAM when empty, else copy the next tile column and prepare the next column"
 8E1C,Line_NextColumnA,C,"same chain as Line_FirstColumn, unrolled: energy codes of the next columns into ColumnCodes 0x0260-0x02DF (emulator trace)"
-9793,Line_CheckColumnB,C,table A is prepared (LineReady): if LineFetch is clear copy the next tile column source and fall into Line_NextColumnB
+9793,Line_CheckColumnB,C,half A of ColumnCodes is ready (CodesAReady): if CodesBReady is clear copy the next tile column source and fall into Line_NextColumnB
 9829,Line_NextColumnB,C,"same chain into ColumnCodes 0x02E0-0x035F, the other half of the double buffer (emulator trace)"
 A19D,Line_TileColumnDone,C,"after 8 pixel columns: next tile column; after 20, a new band"
 A1A4,Heat_BandStart,C,"new band: clear RowHistory, RowHeat -= Tab_BandCoolByTemp[temperature]"

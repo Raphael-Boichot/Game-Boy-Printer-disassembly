@@ -8,7 +8,7 @@ The code is every instruction line of the listing (TMP87C840_printer_rom.asm; db
 emulator runs (emulator/claims.py, pandocs_check.py, strobe_check.py, hardware_tests/expected.py), the self-test
 banner (front button held at power-on), and 'forced': runs that force the inputs a working printer rarely gives (the
 front button while idle or homing, a low or falling battery, a temperature that changes between the periodic reading
-and the job start, a stuck or misread cam sensor, a Print packet with extra bytes, short and split compressed packets,
+and the job start, a stuck or misread cam sensor, a Print packet with extra bytes, short and split compressed packets, an Init posted as busy is set (RAM forced),
 an all-black picture with a cold head at the highest exposure, two copies). By default all of them. A byte counts as run when the instruction it belongs
 to was started at least once. OUT.md lists the totals and every block of code that never ran, with its routine.
 """
@@ -97,6 +97,12 @@ def forced(rom):
     for a in (0xB152, 0xB19D, 0xB1E6, 0xB302):                                                         # cam misread in a job / a feed
         p, L = boot(); p._hook = invert_cam(a); job(L, args=(1, 0x11, 0xE4, 0x40)); poll(p, L, 8000)
         p, L = boot(); p._hook = invert_cam(a); p.button = True; p.run_ms(2500); p.button = False; poll(p, L, 3000)
+    def busy_at_post(q):         # busy set as the Init is posted (B6E1): the deferred Init, run at the end of the next job
+        if not getattr(q, '_forced', 0):
+            q.m[0x7C] |= 0x40; q._forced = 1
+    p, L = boot(); L.packet(0x01); L.packet(0x04, img); L.packet(0x04)
+    p._hook = at(0xB6E1, busy_at_post); L.packet(0x01); p.run_ms(20); p._hook = None; p.m[0x7C] &= ~0x40; p.run_ms(10)
+    L.packet(0x02, bytes([1, 0, 0xE4, 0x40])); poll(p, L, 7000)
     for a in (0xB077, 0xB0CA):                                                                         # cam misread in the homing
         p = G.Printer(rom); p._hook = invert_cam(a); p.run_ms(3000)
 

@@ -727,8 +727,8 @@ L8D21:
         call StrobeA_Row13
         call StrobeA_Row14
         call StrobeA_Row15
-        set (MechFlags).0   ; LineReady
-        clr (MechFlags).1   ; LineFetch
+        set (MechFlags).0   ; CodesAReady
+        clr (MechFlags).1   ; CodesBReady
         ld A,(MarginBefore)
         jr Z,L8D6F
         ld (MarginBeforeLeft),A
@@ -762,7 +762,7 @@ Main_LinePipeline:
         jrs F,L8D86
         jp Main_RefillLineBuf
 L8D86:
-        test (MechFlags).0   ; LineReady
+        test (MechFlags).0   ; CodesAReady
         jrs T,L8D8C
         jp Line_CheckColumnB
 L8D8C:
@@ -2199,12 +2199,12 @@ L9780:
         jr CC,L978E
         jp Line_NextColumnA
 L978E:
-        set (MechFlags).0   ; LineReady
+        set (MechFlags).0   ; CodesAReady
         jp Line_TileColumnDone
 
 Line_CheckColumnB:
-; [C] table A is prepared (LineReady): if LineFetch is clear copy the next tile column source and fall into Line_NextColumnB
-        test (MechFlags).1   ; LineFetch
+; [C] half A of ColumnCodes is ready (CodesAReady): if CodesBReady is clear copy the next tile column source and fall into Line_NextColumnB
+        test (MechFlags).1   ; CodesBReady
         jrs T,L9799
         jp Main_RefillLineBuf
 L9799:
@@ -3638,7 +3638,7 @@ LA18D:
         jr CC,LA19B
         jp Line_NextColumnB
 LA19B:
-        set (MechFlags).1   ; LineFetch
+        set (MechFlags).1   ; CodesBReady
 
 ;==============================================================================
 ; Line_TileColumnDone  [C]

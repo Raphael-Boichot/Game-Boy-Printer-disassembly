@@ -43,8 +43,8 @@ PSW        equ $3F   ; program status word / register bank
 RegBanks         equ $0040   ; [C] 32 byte(s). register banks 0-3 (8 bytes each: A W C B E D L H); bank 1 TC1 handler; bank 2 INT3 handler; bank 3 SIO2 receiver
 RowHeatInt       equ $0060   ; [C] 16 byte(s). integer part of RowHeat per row, taken for the column being prepared
 MechFlags        equ $0070   ; [C] 1 byte(s). mechanism flags
-;   .0 LineReady      [I] column data prepared
-;   .1 LineFetch      [I] line buffer refill pending
+;   .0 CodesAReady    [C] half A of ColumnCodes (0x0260-0x02DF) filled and not yet used: set by Line_FirstColumn / Line_NextColumnA, cleared by Mech_State07_Column after the mechanism has read it (emulator trace: half A written only while clear, read only while set)
+;   .1 CodesBReady    [C] half B of ColumnCodes (0x02E0-0x035F) filled and not yet used: set after Line_NextColumnB, cleared by Mech_State0F_Column (emulator trace, as half A); the job end waits for both bits clear (AFE7)
 ;   .2 CamSeen        [C] set by INT4 when the cam sensor rises
 ;   .3 MechActive     [C] mechanism job running
 ;   .4 StrobeBufB     [C] toggled per burst: 0 = table A; 1 = table B
@@ -119,7 +119,7 @@ RingRd           equ $00DE   ; [C] 2 byte(s). receive ring buffer read pointer
 DecodeFlags      equ $00E0   ; [C] 1 byte(s). data decoder and tick flags
 ;   .0 DataPending    [C] data packet started
 ;   .1 Decoding       [C] decoder busy with a packet
-;   .2 DecodeStarted  [I] decoder initialised for the packet
+;   .2 DecodeStarted  [C] set when the decoder starts on received data (A304), cleared by Init, the idle reset and a new data packet (B551); no instruction reads it
 ;   .3 RleInRun       [C] inside an RLE run
 ;   .4 RleLiteral     [C] run is literal bytes
 ;   .5 RleRepeat      [C] run repeats one byte
@@ -132,7 +132,7 @@ JobFlags         equ $00E1   ; [C] 1 byte(s). print job flags
 ;   .3 BreakReq       [C] stop requested by Break
 ;   .4 SioRearm       [C] serial watchdog armed: re-arm SIO2 after SioIdleTimer if no packet is in progress
 ;   .5 BattCheckDue   [C] battery check under load (TC3) due
-;   .6 InitDeferred   [I] Init accepted while a job other than the button feed was starting: run when the job ends
+;   .6 InitDeferred   [C] an Init that arrives as busy is being set, outside the button feed (B6E1-B6F4), is kept here and run when the job ends (8631-8639); run in the emulator with busy forced (tools/coverage.py)
 ;   .7 BattSample     [C] set by the power-on homing: TC1 reads the battery once with the motor running (low battery at <= 0x7E, or a sag of 8 below BattAtStart when <= 0x9C)
 SlotBase         equ $00E2   ; [C] 2 byte(s). SRAM slot base (multiple of 0x280)
 SlotOffset       equ $00E4   ; [C] 2 byte(s). offset in the current 640-byte slot
@@ -2134,8 +2134,8 @@ L8D21:
   8D4B  fc91c3     call StrobeA_Row13
   8D4E  fcf0c3     call StrobeA_Row14
   8D51  fc4fc4     call StrobeA_Row15
-  8D54  4070       set (MechFlags).0   ; LineReady
-  8D56  4970       clr (MechFlags).1   ; LineFetch
+  8D54  4070       set (MechFlags).0   ; CodesAReady
+  8D56  4970       clr (MechFlags).1   ; CodesBReady
   8D58  227d       ld A,(MarginBefore)
   8D5A  d013       jr Z,L8D6F
   8D5C  2a7e       ld (MarginBeforeLeft),A
@@ -2169,7 +2169,7 @@ Main_LinePipeline:
   8D82  a2         jrs F,L8D86
   8D83  fe9da2     jp Main_RefillLineBuf
 L8D86:
-  8D86  d870       test (MechFlags).0   ; LineReady
+  8D86  d870       test (MechFlags).0   ; CodesAReady
   8D88  82         jrs T,L8D8C
   8D89  fe9397     jp Line_CheckColumnB
 L8D8C:
@@ -3606,12 +3606,12 @@ L9780:
   9789  d303       jr CC,L978E
   978B  fe1c8e     jp Line_NextColumnA
 L978E:
-  978E  4070       set (MechFlags).0   ; LineReady
+  978E  4070       set (MechFlags).0   ; CodesAReady
   9790  fe9da1     jp Line_TileColumnDone
 
 Line_CheckColumnB:
-; [C] table A is prepared (LineReady): if LineFetch is clear copy the next tile column source and fall into Line_NextColumnB
-  9793  d970       test (MechFlags).1   ; LineFetch
+; [C] half A of ColumnCodes is ready (CodesAReady): if CodesBReady is clear copy the next tile column source and fall into Line_NextColumnB
+  9793  d970       test (MechFlags).1   ; CodesBReady
   9795  82         jrs T,L9799
   9796  fe9da2     jp Main_RefillLineBuf
 L9799:
@@ -5045,7 +5045,7 @@ LA18D:
   A196  d303       jr CC,LA19B
   A198  fe2998     jp Line_NextColumnB
 LA19B:
-  A19B  4170       set (MechFlags).1   ; LineFetch
+  A19B  4170       set (MechFlags).1   ; CodesBReady
 
 ;==============================================================================
 ; Line_TileColumnDone  [C]
@@ -6127,7 +6127,7 @@ Mech_State07_Column:
   AD61  fc81c9     call StrobeB_Row13
   AD64  fce0c9     call StrobeB_Row14
   AD67  fc3fca     call StrobeB_Row15
-  AD6A  4870       clr (MechFlags).0   ; LineReady
+  AD6A  4870       clr (MechFlags).0   ; CodesAReady
   AD6C  2c7308     ld (MechState),$08
   AD6F  483a       di
   AD71  243a10fd   ldw (EIR),$FD10
@@ -6320,7 +6320,7 @@ Mech_State0F_Column:
   AF4B  fc81c9     call StrobeB_Row13
   AF4E  fce0c9     call StrobeB_Row14
   AF51  fc3fca     call StrobeB_Row15
-  AF54  4970       clr (MechFlags).1   ; LineFetch
+  AF54  4970       clr (MechFlags).1   ; CodesBReady
   AF56  2c7310     ld (MechState),$10
   AF59  483a       di
   AF5B  243a10fd   ldw (EIR),$FD10
@@ -6365,8 +6365,8 @@ LAFA5:
   AFA9  45e1       set (JobFlags).5   ; BattCheckDue
   AFAB  24740001   ldw (LineBufWr),$0100
   AFAF  24760001   ldw (LineBufRd),$0100
-  AFB3  4870       clr (MechFlags).0   ; LineReady
-  AFB5  4970       clr (MechFlags).1   ; LineFetch
+  AFB3  4870       clr (MechFlags).0   ; CodesAReady
+  AFB5  4970       clr (MechFlags).1   ; CodesBReady
   AFB7  2c8003     ld (FeedLeft),$03
   AFBA  2e72       clr (LineCounter)
   AFBC  4a70       clr (MechFlags).2   ; CamSeen

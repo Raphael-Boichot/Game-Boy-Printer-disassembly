@@ -1,6 +1,6 @@
 addr,bit,name,tag,desc
-0070,0,LineReady,I,column data prepared
-0070,1,LineFetch,I,line buffer refill pending
+0070,0,CodesAReady,C,"half A of ColumnCodes (0x0260-0x02DF) filled and not yet used: set by Line_FirstColumn / Line_NextColumnA, cleared by Mech_State07_Column after the mechanism has read it (emulator trace: half A written only while clear, read only while set)"
+0070,1,CodesBReady,C,"half B of ColumnCodes (0x02E0-0x035F) filled and not yet used: set after Line_NextColumnB, cleared by Mech_State0F_Column (emulator trace, as half A); the job end waits for both bits clear (AFE7)"
 0070,2,CamSeen,C,set by INT4 when the cam sensor rises
 0070,3,MechActive,C,mechanism job running
 0070,4,StrobeBufB,C,toggled per burst: 0 = table A; 1 = table B
@@ -46,7 +46,7 @@ addr,bit,name,tag,desc
 00DB,7,ReqInit,C,init command posted
 00E0,0,DataPending,C,data packet started
 00E0,1,Decoding,C,decoder busy with a packet
-00E0,2,DecodeStarted,I,decoder initialised for the packet
+00E0,2,DecodeStarted,C,"set when the decoder starts on received data (A304), cleared by Init, the idle reset and a new data packet (B551); no instruction reads it"
 00E0,3,RleInRun,C,inside an RLE run
 00E0,4,RleLiteral,C,run is literal bytes
 00E0,5,RleRepeat,C,run repeats one byte
@@ -58,5 +58,5 @@ addr,bit,name,tag,desc
 00E1,3,BreakReq,C,stop requested by Break
 00E1,4,SioRearm,C,serial watchdog armed: re-arm SIO2 after SioIdleTimer if no packet is in progress
 00E1,5,BattCheckDue,C,battery check under load (TC3) due
-00E1,6,InitDeferred,I,Init accepted while a job other than the button feed was starting: run when the job ends
+00E1,6,InitDeferred,C,"an Init that arrives as busy is being set, outside the button feed (B6E1-B6F4), is kept here and run when the job ends (8631-8639); run in the emulator with busy forced (tools/coverage.py)"
 00E1,7,BattSample,C,"set by the power-on homing: TC1 reads the battery once with the motor running (low battery at <= 0x7E, or a sag of 8 below BattAtStart when <= 0x9C)"

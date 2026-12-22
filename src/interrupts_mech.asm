@@ -402,7 +402,7 @@ Mech_State07_Column:
         call StrobeB_Row13
         call StrobeB_Row14
         call StrobeB_Row15
-        clr (MechFlags).0   ; LineReady
+        clr (MechFlags).0   ; CodesAReady
         ld (MechState),$08
         di
         ldw (EIR),$FD10
@@ -595,7 +595,7 @@ Mech_State0F_Column:
         call StrobeB_Row13
         call StrobeB_Row14
         call StrobeB_Row15
-        clr (MechFlags).1   ; LineFetch
+        clr (MechFlags).1   ; CodesBReady
         ld (MechState),$10
         di
         ldw (EIR),$FD10
@@ -640,8 +640,8 @@ LAFA5:
         set (JobFlags).5   ; BattCheckDue
         ldw (LineBufWr),$0100
         ldw (LineBufRd),$0100
-        clr (MechFlags).0   ; LineReady
-        clr (MechFlags).1   ; LineFetch
+        clr (MechFlags).0   ; CodesAReady
+        clr (MechFlags).1   ; CodesBReady
         ld (FeedLeft),$03
         clr (LineCounter)
         clr (MechFlags).2   ; CamSeen

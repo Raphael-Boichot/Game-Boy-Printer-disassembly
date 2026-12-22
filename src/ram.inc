@@ -3,8 +3,8 @@
 RegBanks         equ $0040   ; [C] 32 byte(s). register banks 0-3 (8 bytes each: A W C B E D L H); bank 1 TC1 handler; bank 2 INT3 handler; bank 3 SIO2 receiver
 RowHeatInt       equ $0060   ; [C] 16 byte(s). integer part of RowHeat per row, taken for the column being prepared
 MechFlags        equ $0070   ; [C] 1 byte(s). mechanism flags
-;   .0 LineReady      [I] column data prepared
-;   .1 LineFetch      [I] line buffer refill pending
+;   .0 CodesAReady    [C] half A of ColumnCodes (0x0260-0x02DF) filled and not yet used: set by Line_FirstColumn / Line_NextColumnA, cleared by Mech_State07_Column after the mechanism has read it (emulator trace: half A written only while clear, read only while set)
+;   .1 CodesBReady    [C] half B of ColumnCodes (0x02E0-0x035F) filled and not yet used: set after Line_NextColumnB, cleared by Mech_State0F_Column (emulator trace, as half A); the job end waits for both bits clear (AFE7)
 ;   .2 CamSeen        [C] set by INT4 when the cam sensor rises
 ;   .3 MechActive     [C] mechanism job running
 ;   .4 StrobeBufB     [C] toggled per burst: 0 = table A; 1 = table B
@@ -79,7 +79,7 @@ RingRd           equ $00DE   ; [C] 2 byte(s). receive ring buffer read pointer
 DecodeFlags      equ $00E0   ; [C] 1 byte(s). data decoder and tick flags
 ;   .0 DataPending    [C] data packet started
 ;   .1 Decoding       [C] decoder busy with a packet
-;   .2 DecodeStarted  [I] decoder initialised for the packet
+;   .2 DecodeStarted  [C] set when the decoder starts on received data (A304), cleared by Init, the idle reset and a new data packet (B551); no instruction reads it
 ;   .3 RleInRun       [C] inside an RLE run
 ;   .4 RleLiteral     [C] run is literal bytes
 ;   .5 RleRepeat      [C] run repeats one byte
@@ -92,7 +92,7 @@ JobFlags         equ $00E1   ; [C] 1 byte(s). print job flags
 ;   .3 BreakReq       [C] stop requested by Break
 ;   .4 SioRearm       [C] serial watchdog armed: re-arm SIO2 after SioIdleTimer if no packet is in progress
 ;   .5 BattCheckDue   [C] battery check under load (TC3) due
-;   .6 InitDeferred   [I] Init accepted while a job other than the button feed was starting: run when the job ends
+;   .6 InitDeferred   [C] an Init that arrives as busy is being set, outside the button feed (B6E1-B6F4), is kept here and run when the job ends (8631-8639); run in the emulator with busy forced (tools/coverage.py)
 ;   .7 BattSample     [C] set by the power-on homing: TC1 reads the battery once with the motor running (low battery at <= 0x7E, or a sag of 8 below BattAtStart when <= 0x9C)
 SlotBase         equ $00E2   ; [C] 2 byte(s). SRAM slot base (multiple of 0x280)
 SlotOffset       equ $00E4   ; [C] 2 byte(s). offset in the current 640-byte slot
