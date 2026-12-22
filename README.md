@@ -7,9 +7,9 @@ A short side quest of the [Game Boy Camera disassembly](https://github.com/Rapha
 
 ## The board (IF-GBP-02)
 
-| [InsideGadgets's photo](https://www.insidegadgets.com/2019/03/03/inside-the-game-boy-pocket-printer/) | Head lines marked (owner's photo) |
-|---|---|
-| ![IF-GBP-02 board](hardware/IF-GBP-02_board.jpg) | ![IF-GBP-02 board, head lines](hardware/IF-GBP-02_board_head_lines.jpg) |
+![IF-GBP-02 board, head lines marked](hardware/IF-GBP-02_board_head_lines.jpg)
+
+The owner's board, with the 16 head lines marked.
 
 IC2 is the TMP87PM40AF microcontroller (the one-time-programmable version of the TMP87C840) with the 8 MHz crystal X1. IC3 is the 8K x 8 image SRAM. IC5 and IC6 are TD62593A drivers for the 16 head lines (P00–P17, QFP pins 3–18). The full schematic is in [RWeick/IF-GBP-02-Gameboy-Printer](https://github.com/RWeick/IF-GBP-02-Gameboy-Printer); the pin-by-pin use is in `symbols/sfr.csv`.
 
@@ -41,6 +41,7 @@ The whole ROM drawn as Game Boy 2bpp tiles (16 bytes per tile, 32 tiles = 0x200 
 | [`tools/make_source.py`](tools/make_source.py) | Writes `src/` from the annotated listing |
 | [`tools/trace.py`](tools/trace.py) | The first plain tracer (unnamed listing), kept for reference |
 | [`tools/rom_map.py`](tools/rom_map.py) | Draws `rom_layout_map.png` from the ROM, the listing and `symbols/` |
+| [`tools/coverage.py`](tools/coverage.py) | Runs the emulator scenarios and writes which code bytes run (`emulator/coverage.md`, about 12 min) |
 | [`tools/test_image.py`](tools/test_image.py) | Draws `printer_test_image.png` (the self-test image) from the ROM |
 | [`tools/check_repo_consistency.py`](tools/check_repo_consistency.py) | Consistency check: quoted numbers, fresh generated files, links, builds (`--slow` re-runs the emulator checks) |
 | [`emulator/`](emulator/) | Emulator that runs this ROM on an emulated TMP87C840 and talks to it like a Game Boy; `claims.py` checks the protocol reference against the firmware (27 checks, all matching); `pandocs_check.py` runs the cases of the Pan Docs comparison |
@@ -72,7 +73,7 @@ Building and checking the ROM needs only Python 3 (`make` is optional: `python3 
 |---|---|
 | L0 listing reassembles to the same md5 | done: `tools/t870asm.py` assembles the instruction and data text of the listing (ignoring the hex column, computing every address itself) to md5 `aa393ec87ccb4220200255ab5adf8ac9`; the build checks it every time |
 | L1 every byte typed | done: code 16,220 B, jump tables 2,238 B, tables 6,263 B (3,883 B byte tables + 2,380 B word tables), fill 8,047 B |
-| L2 code traced and run | done: all indirect jumps resolved; 88 % of the code bytes run in the emulator, nothing runs outside the trace (measured during the work; the coverage script is not in the repository) |
+| L2 code traced and run | done: all indirect jumps resolved; 92.7 % of the code bytes (15,034 of 16,220) run in the emulator's scenarios, and nothing runs outside the listing's code (`tools/coverage.py`, result and the never-run blocks in [`emulator/coverage.md`](emulator/coverage.md)); the rest is mostly the front-button feed while idle, error paths and the unused bit-reverse routine |
 | L3 names | 172 ROM names, 77 RAM variables, 61 flag bits, 37 registers: 299 tagged C, 11 I, 0 ?; 886 short branch targets keep automatic labels |
 | L4 RAM and registers in the source | done: every RAM variable, flag bit and register the code uses is named in the listing; elements inside named buffers are still written as raw addresses (`($B8)` is `RowHeat+1`) |
 | L5 buildable tree | done: `src/` (10 modules, 2 include files, 14 binary tables) builds with `make`, and `make check` gives the ROM md5. All ROM addresses are symbolic; code inserted in three modules still gives a working firmware in the emulator (`emulator/relocation_test.py`) |
@@ -93,3 +94,5 @@ Building and checking the ROM needs only Python 3 (`make` is optional: `python3 
 ![](/Printer_datalogging.jpg)
 
 Credits: Raphaël BOICHOT
+
+Licence: GNU GPL v3 ([`LICENSE`](LICENSE)), the same as the Game Boy Camera disassembly. It covers this repository's own work (listing, source, tools, documents, captures); the printer ROM itself remains the property of Nintendo.

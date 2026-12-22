@@ -299,6 +299,12 @@ need('pins-P0P1', proto, r'\| Ports P0/P1 \| 0x00/0x01 \(QFP pins (\d+)–(\d+)\
 ma = re.search(r'8708  ea77(..)     cmp C,\$..\n.*\n  870D  ea77(..)     cmp C,\$..\n  8710  d4..       jr LE', committed)   # error if <= lo-1, ok if <= hi
 need('adc-range', proto, r'outside (0x[0-9A-F]{2})–(0x[0-9A-F]{2}) → "other error"', ('0x%02X' % (int(ma.group(1), 16) + 1), '0x%02X' % int(ma.group(2), 16)) if ma else ('?',))
 
+# ---------------------------------------------------------------- code coverage quoted from its result
+cov = re.search(r'Code bytes in the listing: ([\d,]+); run: ([\d,]+) \(([\d.]+) %\)', rd('emulator/coverage.md'))
+need('coverage', rd('README.md'), r'([\d.]+) % of the code bytes \(([\d,]+) of ([\d,]+)\) run', (cov.group(3), cov.group(2), cov.group(1)) if cov else ('?',))
+cov0 = re.search(r"Instructions started outside the listing's code: (\d+)", rd('emulator/coverage.md'))
+res('coverage-outside', bool(cov0) and cov0.group(1) == '0', 'no instruction runs outside the listing code' if cov0 and cov0.group(1) == '0' else 'coverage.md: instructions outside the code')
+
 # ---------------------------------------------------------------- the self-test picture is the ROM's image
 o = run(['tools/test_image.py', os.path.join(ROOT, 'TMP87C840_Toshiba_printer_ROM.bin'), os.path.join(TMPD, 'ti.png')])
 try:
