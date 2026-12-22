@@ -870,10 +870,13 @@ L8E17:
         clr (TileColumnX)
 
 ;==============================================================================
-; Line_NextColumnA  [I]
-;   Prepares the next pixel column into strobe table A (StrobeA_P0/P1): the
-;   same chain as Line_FirstColumn, unrolled, then writes each row's tick
-;   window with the StrobeA_RowNN routines.
+; Line_NextColumnA  [C]
+;   Prepares the energy codes of the next pixel columns into the first half of
+;   ColumnCodes (0x0260-0x02DF): the same chain as Line_FirstColumn, unrolled.
+;   It writes no strobe table: the column states of the mechanism
+;   (Mech_State01-10_Column) turn the codes into tick windows with
+;   StrobeA_RowNN / StrobeB_RowNN, table A and table B in alternate states
+;   (tools/trace_access.py).
 ;==============================================================================
 Line_NextColumnA:
         ld HL,ColumnPixels
@@ -2309,9 +2312,10 @@ L9824:
         clr (TileColumnX)
 
 ;==============================================================================
-; Line_NextColumnB  [I]
-;   Prepares the next pixel column into strobe table B (StrobeB_P0/P1); same as
-;   Line_NextColumnA for the other buffer.
+; Line_NextColumnB  [C]
+;   Same as Line_NextColumnA for the second half of ColumnCodes
+;   (0x02E0-0x035F): the two halves are a double buffer, one filled while the
+;   mechanism reads the other (tools/trace_access.py).
 ;==============================================================================
 Line_NextColumnB:
         ld HL,ColumnPixels

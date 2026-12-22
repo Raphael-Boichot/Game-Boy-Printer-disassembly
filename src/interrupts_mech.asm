@@ -77,7 +77,7 @@ LAADD:
         reti
 
 ;==============================================================================
-; Int_INT5_ButtonWake  [I]
+; Int_INT5_ButtonWake  [C]
 ;   INT5 (front button, P20): bare reti. The interrupt is enabled only to wake
 ;   the CPU from IDLE.
 ;==============================================================================
@@ -1179,8 +1179,9 @@ LB34C:
         set (MechRequests).2   ; ReqPrint
 
 ;==============================================================================
-; Mech_StateInvalid  [I]
-;   States 0x19-0x1E (never set): treated as an invalid state.
+; Mech_StateInvalid  [C]
+;   States 0x19-0x1E: never set (every store to MechState is an immediate
+;   0x00-0x18); the handler only returns.
 ;==============================================================================
 Mech_StateInvalid:
         di

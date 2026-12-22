@@ -54,7 +54,7 @@ RowHeat          equ $00B7   ; [C] 32 byte(s). 16 words, 8.8 fixed point: modell
 RxResume         equ $00D7   ; [C] 2 byte(s). receiver coroutine resume address
 RxFlags          equ $00D9   ; [C] 1 byte(s). receiver flags
 ;   .0 RxInPacket     [C] receiver coroutine is waiting for a byte
-;   .1 LowBatHold     [I] withhold low battery from replies
+;   .1 LowBatHold     [C] withhold low battery from replies until LowBatHoldTimer runs out (emulator: 0x80 first in a reply 1.24 s after detection)
 ;   .2 LowBatReported [C] a reply has carried the low-battery bit
 ;   .3 RxIsData       [C] current packet is a data packet
 ;   .4 RxDataOk       [C] data packet accepted
@@ -135,6 +135,6 @@ EncoderIdleCount equ $0418   ; [C] 1 byte(s). encoder pulses while idle with no 
 HeatCurvePtr     equ $0419   ; [C] 2 byte(s). tick curve of the current band (from Tab_TickCurvePtrsWarm / Cold)
 BattAtStart      equ $041B   ; [C] 1 byte(s). battery reading (no load) at the start of the power-on homing; compared with the reading under load
 ActivityTimer    equ $041C   ; [C] 1 byte(s). reloaded with 0xF3 by every received byte; idle reset when it wraps
-LowBatHoldTimer  equ $041D   ; [I] 1 byte(s). loaded with 0x6D at boot and on entering idle; counts ticks while low battery is set and no job runs; at 0 clears LowBatHold
+LowBatHoldTimer  equ $041D   ; [C] 1 byte(s). loaded with 0x6D at boot and on entering idle; counted up by one per main tick while low battery is set and the mechanism is idle; when it wraps to 0 (147 ticks, 1.24 s in the emulator) clears LowBatHold
 HeatSoak         equ $041E   ; [C] 1 byte(s). bands printed since the head was last cold (max 40); indexes Tab_TickTrimBySoak
 Sio2Buf          equ $0FF8   ; [C] 8 byte(s). SIO2 data buffer (shared transmit / receive)

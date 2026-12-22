@@ -71,7 +71,7 @@ byte pbyte(const Payload &pl, word i) {
 
 // Options of one packet
 bool optBad = false;        // send a wrong checksum (both bytes XOR 0x01)
-int optPauseAt = -1;        // pause before byte number optPauseAt (0 = the 0x88)
+int optPauseAt = -1;        // pause before byte number optPauseAt, counted from 0 (0 = the 0x88; 3 = after the first three bytes 88 33 0F, the labels' "after byte 3")
 word optPauseMs = 0;
 word optGapUs = 0;          // extra silence before the first reply byte
 

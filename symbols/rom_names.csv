@@ -18,7 +18,7 @@ addr,name,tag,note
 85AB,Cmd_Print,C,"take the 4 print arguments: copies, margins, palette, exposure"
 85F3,Cmd_Print_FeedOnly,C,0 copies or no image data: feed the after-margin only
 85FD,Cmd_Break,C,stop the job; during a Print job also block data until Init or the idle reset
-8609,Main_JobControl,I,"job end, copies, busy flag"
+8609,Main_JobControl,C,"job end, copies, busy flag (each path run in the emulator except the deferred Init, which needs an Init to arrive as busy is set)"
 865C,Main_StartJob,C,start a mechanism job if no error
 8672,Job_StartHoming,C,state 0x11 (power-on homing)
 86AA,Job_StartFeed,C,state 0x16 (feed only)
@@ -28,9 +28,9 @@ addr,name,tag,note
 871D,Job_SetHeatTime,C,HeatTime = Tab_HeatBaseByTemp[temp] + ExposureOffset
 8808,Line_FirstColumn,C,"job start: extract, history, energy codes and heat accumulation for the first column"
 8D7A,Main_LinePipeline,C,"between bursts: refill LineBuf from SRAM when empty, else copy the next tile column and prepare the next column"
-8E1C,Line_NextColumnA,I,"same chain as Line_FirstColumn, unrolled, for the next column (strobe tables A)"
+8E1C,Line_NextColumnA,C,"same chain as Line_FirstColumn, unrolled: energy codes of the next columns into ColumnCodes 0x0260-0x02DF (emulator trace)"
 9793,Line_CheckColumnB,C,table A is prepared (LineReady): if LineFetch is clear copy the next tile column source and fall into Line_NextColumnB
-9829,Line_NextColumnB,I,same chain for the strobe tables B
+9829,Line_NextColumnB,C,"same chain into ColumnCodes 0x02E0-0x035F, the other half of the double buffer (emulator trace)"
 A19D,Line_TileColumnDone,C,"after 8 pixel columns: next tile column; after 20, a new band"
 A1A4,Heat_BandStart,C,"new band: clear RowHistory, RowHeat -= Tab_BandCoolByTemp[temperature]"
 A29D,Main_RefillLineBuf,C,copy 32-byte chunks from SRAM into LineBuf while printing
@@ -49,7 +49,7 @@ A564,Sram_StorePos,C,SRAM position of the next packet byte: SlotBase + Tab_SramL
 A57E,Tab_SramLayout,C,640 words: packet byte index -> offset in its SRAM slot (tiles reordered by column)
 AA7E,Int_TC1_StrobeTick,C,"TC1: write the next tick bytes to P0/P1; after 33 ticks stop TC1, sample battery"
 AAC0,Int_TC3_BatteryCheck,C,TC3: battery reading under load
-AAE6,Int_INT5_ButtonWake,I,bare reti: the front button (P20 = INT5 pin) is enabled as an interrupt only to wake the CPU from IDLE
+AAE6,Int_INT5_ButtonWake,C,bare reti (code; enabled in EIR = 0xFD10; the emulator does not raise INT5): the front button (P20 = INT5 pin) is enabled as an interrupt only to wake the CPU from IDLE
 AAE7,Int_INT4_CamSensor,C,cam sensor rising edge: MechFlags.CamSeen
 AAED,Int_INT3_Encoder,C,"encoder pulse: start a strobe burst, then run the mechanism state"
 AB62,Mech_Dispatch,C,jump through the state table with MechState
@@ -78,7 +78,7 @@ B181,Mech_State15_BottomMargin,C,margin after printing (also the self-test)
 B22C,Mech_State16_FeedOnly,C,print with 0 copies
 B2A6,Mech_State17_ButtonFeed,C,front button feed
 B328,Mech_State18_Stop,C,stop after low battery or Break
-B369,Mech_StateInvalid,I,states 0x19-0x1E
+B369,Mech_StateInvalid,C,"states 0x19-0x1E, never set: every store to MechState is an immediate 0x00-0x18"
 B370,Int_TC2_Tick,C,main tick: set DecodeFlags.Tick
 B373,Int_SIO2_Receiver,C,packet receiver (coroutine resumed at RxResume after each byte)
 B38A,Rx_PacketStart,C,first byte: must be 0x88 (0x11 bit-reversed)

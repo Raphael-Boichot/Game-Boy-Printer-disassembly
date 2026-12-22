@@ -186,7 +186,7 @@ Masks applied while building the reply (B62F–B646):
 
 - The reply to the empty data packet hides 0x04 (flag `71.1`) until the next status poll clears that flag.
 - The reply to an accepted data packet never shows 0x02.
-- Low battery (0x80) is withheld while flag `D9.1` is set (a reporting delay after detection).
+- Low battery (0x80) is withheld while flag `D9.1` is set: after detection, `LowBatHoldTimer` counts from 0x6D up to its wrap, one step per main tick while the mechanism is idle (8391–839D), so 147 ticks; in the emulator the first reply with 0x80 comes 1.24 s after the detection. During a job the count waits for the mechanism to stop.
 
 A jam abort (paper not detected in time) sets 0x20 and 0x08, clears 0x04 and 0x02, and returns the mechanism state machine to idle.
 
@@ -450,13 +450,13 @@ Rendering: decode the stored bytes as 2bpp tiles, 20 tiles per row, 640 bytes pe
 - reproduced in the emulator: jobs without Init (section 9), the status sequence (section 6), the one-packet checksum lag, Init-on-garbage while idle, 0xFF sync-loss mode, Init while busy setting 0x08, Break, the 9-packet limit, the idle reset and inter-byte timeouts, copies, the power-on lockout and the self-test;
 - confirmed on the owner's printer with the hardware tester (`hardware_tests/`, 2026-12-06): the one-packet checksum lag and the rollback of a bad data packet (tests 1–3); the status poll clearing 0x08 before its reply (4); Print without the empty data packet (5); data lengths 0x3FF / 0x400 (6); the 9-band limit (7); RLE and the overrun of a compressed packet by the next one (8, 15); sixteen `00` bytes after and during a job (9, 10); Break (11, 22, 25); unknown commands (12); the byte timeout between 4 and 7 ms of silence, consistent with 5.12 ms (13); the reply deadline at double speed (14); the idle reset at 124–125 ms (16); Init right after Print (18); palette and exposure (19, 20); the packet errors (21); a new image without Init, copies, feed only, Print while printing (23, 24);
 - confirmed on real printers by the owner's logic-analyser captures (section 16): every reply byte of 19 real sessions replayed at real time, the idle reset (0x04 kept after 112 ms of silence, cleared after 136 ms), busy 26 ms after Print (not busy at 20.6 ms, busy at 28.6 ms), the length of a job in cam revolutions (bands + margin units), the one-packet checksum lag and the 0x04 cleared by a bad checksum (seen after a reception error), the `FF FF` to data after a job with "unprocessed data" set.
+- the low-battery reporting delay (`D9.1`): 147 main ticks of idle mechanism after detection (code, 8391–839D), 1.24 s in the emulator (section 6);
 - measured on the owner's printer with a logic analyser on the motor connector and one head line (`hardware_tests/results/mechanism.md`, `strobes.md`, 2026-12-18): one cam turn is 288 encoder pulses, the cam sensor is active for 15 of them, an encoder pulse takes 3.92 ms (median; 3.89–3.97 ms per job) at any supply from 6 to 9 V; from rest the cam sensor falls after about 6 pulses and rises again at pulse 279, and the motor stops 5 pulses after a rising edge, so the start-up homing is 284 pulses; with the button held the banner runs on from the homing in one job of 1,433–1,434 pulses (279 + 285 + 3 × 288 + 5); the probed head line is row 15 (P1.7), and its strobes match the emulator's to 14–27 µs (median per banner) at a head-temperature reading of 0x90; at 6 V the motor still turns (one 284-pulse turn per attempt) but the head never strobes and the 5 V rail dips, as the firmware's low-battery check would do (I).
 
 **I** (to check on real hardware):
 
 - the power-on time: the owner's printer starts its homing 0.61–0.73 s after it is switched on (median 0.64 s, from the dip of the 5 V rail, `hardware_tests/results/mechanism.md`), the emulator at 0.47 s; the difference is probably the reset circuit and the oscillator start-up, which the emulator does not model. The 284-pulse homing then ends about 1.75 s after power-on (0.64 s + 284 × 3.92 ms), when the first `81` should come (derived: the link was not captured together with a power-on; the emulator answers it as its motor stops). In the tester's five captures the first `81` came 1.30–1.36 s after a lone `EF` byte, so that byte would come about 0.4 s after the power-on rather than at it;
 
-- the low-battery reporting delay (`D9.1`);
 - the effect of P5.3 (cutting the head supply), from the schematic;
 - the length of the reply path and of the strobe interrupt in microseconds (the Hamster Club effect, section 16.1): the code path and the interrupt mask are traced and the deadline is measured on a real printer; the emulator's microseconds are rough.
 

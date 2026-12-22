@@ -806,7 +806,7 @@ L8607:
         jr Main_JobControl
 
 ;==============================================================================
-; Main_JobControl  [I]
+; Main_JobControl  [C]
 ;   Job control after the commands: end of job (busy cleared; unprocessed
 ;   cleared only on the Break path; deferred Init executed), next copy while Copies is not zero, and
 ;   the start of a new job (Main_StartJob).

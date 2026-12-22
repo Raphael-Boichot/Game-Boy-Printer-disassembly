@@ -26,7 +26,7 @@ addr,bit,name,tag,desc
 007C,6,StBusy,C,protocol 0x02
 007C,7,StChecksumErr,C,protocol 0x01
 00D9,0,RxInPacket,C,receiver coroutine is waiting for a byte
-00D9,1,LowBatHold,I,withhold low battery from replies
+00D9,1,LowBatHold,C,"withhold low battery from replies until LowBatHoldTimer runs out (emulator: 0x80 first in a reply 1.24 s after detection)"
 00D9,2,LowBatReported,C,a reply has carried the low-battery bit
 00D9,3,RxIsData,C,current packet is a data packet
 00D9,4,RxDataOk,C,data packet accepted

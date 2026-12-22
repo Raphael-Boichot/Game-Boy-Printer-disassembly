@@ -174,13 +174,17 @@ fired (Line_NextColumnA or Line_NextColumnB). Continues with the data
 decoder (Data_Main).
 
 @ 8E1C
-Prepares the next pixel column into strobe table A (StrobeA_P0/P1): the
-same chain as Line_FirstColumn, unrolled, then writes each row's tick
-window with the StrobeA_RowNN routines.
+Prepares the energy codes of the next pixel columns into the first half of
+ColumnCodes (0x0260-0x02DF): the same chain as Line_FirstColumn, unrolled.
+It writes no strobe table: the column states of the mechanism
+(Mech_State01-10_Column) turn the codes into tick windows with
+StrobeA_RowNN / StrobeB_RowNN, table A and table B in alternate states
+(tools/trace_access.py).
 
 @ 9829
-Prepares the next pixel column into strobe table B (StrobeB_P0/P1); same as
-Line_NextColumnA for the other buffer.
+Same as Line_NextColumnA for the second half of ColumnCodes
+(0x02E0-0x035F): the two halves are a double buffer, one filled while the
+mechanism reads the other (tools/trace_access.py).
 
 @ A19D
 After the 8 pixel columns of a tile column: moves to the next tile column;
@@ -337,7 +341,8 @@ state 0; unless a Break is pending, requests the next copy. Busy is cleared
 by the main loop (Main_JobControl).
 
 @ B369
-States 0x19-0x1E (never set): treated as an invalid state.
+States 0x19-0x1E: never set (every store to MechState is an immediate
+0x00-0x18); the handler only returns.
 
 @ B370
 TC2 interrupt, main tick: sets DecodeFlags.Tick.

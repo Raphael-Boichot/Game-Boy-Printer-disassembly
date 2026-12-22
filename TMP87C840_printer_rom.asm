@@ -94,7 +94,7 @@ RowHeat          equ $00B7   ; [C] 32 byte(s). 16 words, 8.8 fixed point: modell
 RxResume         equ $00D7   ; [C] 2 byte(s). receiver coroutine resume address
 RxFlags          equ $00D9   ; [C] 1 byte(s). receiver flags
 ;   .0 RxInPacket     [C] receiver coroutine is waiting for a byte
-;   .1 LowBatHold     [I] withhold low battery from replies
+;   .1 LowBatHold     [C] withhold low battery from replies until LowBatHoldTimer runs out (emulator: 0x80 first in a reply 1.24 s after detection)
 ;   .2 LowBatReported [C] a reply has carried the low-battery bit
 ;   .3 RxIsData       [C] current packet is a data packet
 ;   .4 RxDataOk       [C] data packet accepted
@@ -175,7 +175,7 @@ EncoderIdleCount equ $0418   ; [C] 1 byte(s). encoder pulses while idle with no 
 HeatCurvePtr     equ $0419   ; [C] 2 byte(s). tick curve of the current band (from Tab_TickCurvePtrsWarm / Cold)
 BattAtStart      equ $041B   ; [C] 1 byte(s). battery reading (no load) at the start of the power-on homing; compared with the reading under load
 ActivityTimer    equ $041C   ; [C] 1 byte(s). reloaded with 0xF3 by every received byte; idle reset when it wraps
-LowBatHoldTimer  equ $041D   ; [I] 1 byte(s). loaded with 0x6D at boot and on entering idle; counts ticks while low battery is set and no job runs; at 0 clears LowBatHold
+LowBatHoldTimer  equ $041D   ; [C] 1 byte(s). loaded with 0x6D at boot and on entering idle; counted up by one per main tick while low battery is set and the mechanism is idle; when it wraps to 0 (147 ticks, 1.24 s in the emulator) clears LowBatHold
 HeatSoak         equ $041E   ; [C] 1 byte(s). bands printed since the head was last cold (max 40); indexes Tab_TickTrimBySoak
 Sio2Buf          equ $0FF8   ; [C] 8 byte(s). SIO2 data buffer (shared transmit / receive)
 
@@ -1096,7 +1096,7 @@ L8607:
   8607  fb00       jr Main_JobControl
 
 ;==============================================================================
-; Main_JobControl  [I]
+; Main_JobControl  [C]
 ;   Job control after the commands: end of job (busy cleared; unprocessed
 ;   cleared only on the Break path; deferred Init executed), next copy while Copies is not zero, and
 ;   the start of a new job (Main_StartJob).
@@ -2277,10 +2277,13 @@ L8E17:
   8E1A  2e82       clr (TileColumnX)
 
 ;==============================================================================
-; Line_NextColumnA  [I]
-;   Prepares the next pixel column into strobe table A (StrobeA_P0/P1): the
-;   same chain as Line_FirstColumn, unrolled, then writes each row's tick
-;   window with the StrobeA_RowNN routines.
+; Line_NextColumnA  [C]
+;   Prepares the energy codes of the next pixel columns into the first half of
+;   ColumnCodes (0x0260-0x02DF): the same chain as Line_FirstColumn, unrolled.
+;   It writes no strobe table: the column states of the mechanism
+;   (Mech_State01-10_Column) turn the codes into tick windows with
+;   StrobeA_RowNN / StrobeB_RowNN, table A and table B in alternate states
+;   (tools/trace_access.py).
 ;==============================================================================
 Line_NextColumnA:
   8E1C  178700     ld HL,ColumnPixels
@@ -3716,9 +3719,10 @@ L9824:
   9827  2e82       clr (TileColumnX)
 
 ;==============================================================================
-; Line_NextColumnB  [I]
-;   Prepares the next pixel column into strobe table B (StrobeB_P0/P1); same as
-;   Line_NextColumnA for the other buffer.
+; Line_NextColumnB  [C]
+;   Same as Line_NextColumnA for the second half of ColumnCodes
+;   (0x02E0-0x035F): the two halves are a double buffer, one filled while the
+;   mechanism reads the other (tools/trace_access.py).
 ;==============================================================================
 Line_NextColumnB:
   9829  178700     ld HL,ColumnPixels
@@ -5798,7 +5802,7 @@ LAADD:
   AAE5  04         reti
 
 ;==============================================================================
-; Int_INT5_ButtonWake  [I]
+; Int_INT5_ButtonWake  [C]
 ;   INT5 (front button, P20): bare reti. The interrupt is enabled only to wake
 ;   the CPU from IDLE.
 ;==============================================================================
@@ -6900,8 +6904,9 @@ LB34C:
   B367  427b       set (MechRequests).2   ; ReqPrint
 
 ;==============================================================================
-; Mech_StateInvalid  [I]
-;   States 0x19-0x1E (never set): treated as an invalid state.
+; Mech_StateInvalid  [C]
+;   States 0x19-0x1E: never set (every store to MechState is an immediate
+;   0x00-0x18); the handler only returns.
 ;==============================================================================
 Mech_StateInvalid:
   B369  483a       di
